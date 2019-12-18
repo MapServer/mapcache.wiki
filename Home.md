@@ -4,4 +4,4 @@ This wiki allows [[MapCache|https://mapserver.org/mapcache/index.html]] users to
 
 ## Developer Notes
 
-* [[Observing a running MapCache]]
+* [[MapCache Performance Analysis-A Case Study]]
