@@ -1,27 +1,17 @@
-## Story
+## Story and design
 
-A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 50km wide).
+A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 50km wide) and there are hundreds of products. Of course the browser should be as fast as possible.
 
-## Design
-
-The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with second level dimensions in MapCache, so that ne products can be added without interrupting MapCache service. 
+The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with second level dimensions in MapCache, so that new products can be added without interrupting MapCache service.
 
 ## Mockup
 
-In order to compare various implementation choices with respect to MapCache performance, a mockup is created inside a [[Docker|https://docs.docker.com/install/]] container or a [[Vagrant/|https://www.vagrantup.com/downloads.html]]/[[VirtualBox|https://www.virtualbox.org/]] virtual machine. It is presented here as a succession of iterations. Actual implementation is made available in [[jbo-ads/mapcache-mockup|https://github.com/jbo-ads/mapcache-mockup]] GitHub repository.
+In order to compare various implementation choices with respect to MapCache performance, a mockup is created inside a [[Docker|https://docs.docker.com/install/]] container or a [[Vagrant/|https://www.vagrantup.com/downloads.html]]/[[VirtualBox|https://www.virtualbox.org/]] virtual machine. Actual implementation is made available in [[jbo-ads/mapcache-mockup|https://github.com/jbo-ads/mapcache-mockup]] GitHub repository.
 
 ### Download
 
     $ git clone https://github/jbo-ads/mapcache-mockup.git
-
-## Iteration #1
-
-This is a basic container embedding an Apache HTTP server with a MapCache module. An OpenLayers browser is also provided to quickly check whether everything works fine.
-
-### Selection
-
     $ cd mapcache-mockup
-    $ git checkout iter-1
 
 ### Installation and startup
 
@@ -41,11 +31,13 @@ This is a basic container embedding an Apache HTTP server with a MapCache module
 
 Open link at [[http://localhost:8888/ol/]] when using Docker or [[http://localhost:8080/ol/]] when using Vagrant.
 
-### Basic observations
+### Primary observations
 
 #### Client-side
 
-On client-side, one can measure how long a tile or a map is served. This feature is provided by "Developer tools" or "Web developer" menu on common graphic web browsers. This is also possible on a Linux command line interface with a combination of `time` and `curl` commands, e.g.:
+Client-side observations include all possible delays from local system load to network speed and actual Apache/MapCache execution. This gives information on actual user feeling about MapCache performance.
+
+On client-side, one can measure how long a tile or a map is served. This feature is provided by "Developer" menu on common graphic web browsers. This is also possible on a Linux command line interface with a combination of `time` and `curl` commands, e.g.:
 
     $ time curl -s "http://localhost:8888/world/wmts?SERVICE=WMTS&REQUEST=GetTile&LAYER=world&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX=0&TILEROW=0&TILECOL=0 > tile
 
@@ -53,11 +45,15 @@ On client-side, one can measure how long a tile or a map is served. This feature
     user    0m0.035s
     sys     0m0.013s
 
-Client-side observations include all possible delays from local system load to network speed and actual Apache/MapCache execution. This gives information on actual user feeling about MapCache performance.
-
 #### Server-side
 
-On server-side, the main observation point is the Apache error log, which is time-tagged to the microsecond. It can be retrieved with following commands, depending on the MapCache container.
+Server-side observations focus on actual MapCache performance and allows for identifying possible bottlenecks.
+
+On server-side, the main observation point is the Apache error log, which is time-tagged to the microsecond. The log level is configured in Apache configuration file with the `LogLevel` keyword, e.g.:
+
+    LogLevel warn mapcache:debug
+
+Apache error log can be retrieved with following commands, depending on the used container.
 
 ##### Docker
 
@@ -66,4 +62,45 @@ On server-side, the main observation point is the Apache error log, which is tim
 ##### Vagrant
 
     $ vagrant ssh -c "sudo cp /var/log/apache2/error.log /share" 
+
+Here is an example of a log entry in Apache error log:
+
+    [Mon Jan 06 13:44:11.716120 2020] [mapcache:debug] [pid 46:tid 140338173826816] mod_mapcache.c(448): [client 172.17.0.1:51862] mapcache quick handler hook on uri /world, referer: http://localhost:8888/ol/
+
+In order to observe detailed behaviour of MapCache, one needs to insert debug traces in MapCache code put at places of interest, in particular at function beginning and end. This first example shows how to measure the overall time needed by MapCache to serve a request.
+
+<pre>
+    $ git diff -U1 apache/mod_mapcache.c
+    <i>diff --git a/apache/mod_mapcache.c b/apache/mod_mapcache.c
+    index 5e5c437..b081d70 100644
+    --- a/apache/mod_mapcache.c
+    +++ b/apache/mod_mapcache.c</i>
+    <i>@@ -345,2 +345,3 @@ static int mapcache_handler(request_rec *r, mapcache_alias_entry *alias_entry) {</i>
+ 
+    <b>+  ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "MOCKUP BEGIN mapcache_handler");</b>
+       //ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "mapcache dispatch %s",r->path_info);
+    <i>@@ -349,2 +350,3 @@ static int mapcache_handler(request_rec *r, mapcache_alias_entry *alias_entry) {</i>
+       if(GC_HAS_ERROR(ctx) || !request) {
+    <b>+    ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "MOCKUP END mapcache_handler ERROR");</b>
+         return write_http_response(apache_ctx,
+    <i>@@ -390,2 +392,3 @@ static int mapcache_handler(request_rec *r, mapcache_alias_entry *alias_entry) {</i>
+           if(GC_HAS_ERROR(ctx)) {
+    <b>+        ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "MOCKUP END mapcache_handler ERROR");</b>
+             return write_http_response(apache_ctx, mapcache_core_respond_to_error(ctx));
+    <i>@@ -436,2 +439,3 @@ static int mapcache_handler(request_rec *r, mapcache_alias_entry *alias_entry) {</i>
+       if(GC_HAS_ERROR(ctx)) {
+    <b>+    ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "MOCKUP END mapcache_handler ERROR");</b>
+         return write_http_response(apache_ctx,
+    <i>@@ -439,2 +443,3 @@ static int mapcache_handler(request_rec *r, mapcache_alias_entry *alias_entry) {</i>
+       }
+    <b>+  ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "MOCKUP END mapcache_handler");</b>
+       return write_http_response(apache_ctx,http_response);
+</pre>
+
+With that instrumentation, a WMS request on the [World at zoom level 2](http://localhost:8888/world?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342,-20037508.342,20037508.342,20037508.342&WIDTH=1024&HEIGHT=1024&SRS=EPSG:3857&LAYERS=world) gives the following (abridged) traces:
+
+    [Mon Jan 06 15:09:24.192378 2020] [...] MOCKUP BEGIN mapcache_handler
+    [Mon Jan 06 15:09:24.249737 2020] [...] MOCKUP END mapcache_handler
+
+The map has been served in 57539 µs.
 
