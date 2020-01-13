@@ -146,22 +146,22 @@ To illustrate how MapCache operates, let's request a single tile at level 0 on t
 
 With appropriate instrumentation in MapCache code, resulting Apache log shows the execution path from initial request to tile retrieval. It also gives various times along that execution path with a total duration of **157 µs** for `mapcache_handler()` execution:
 
-    [Fri Jan 10 16:47:37.032595 2020] [...] mapcache quick handler hook on uri /catalog/wmts
-    [Fri Jan 10 16:47:37.032824 2020] [...] MOCKUP BEGIN mapcache_handler
-    [Fri Jan 10 16:47:37.032854 2020] [...] MOCKUP BEGIN mapcache_core_get_tile
-    [Fri Jan 10 16:47:37.032861 2020] [...] MOCKUP BEGIN mapcache_prefetch_tiles
-    [Fri Jan 10 16:47:37.032870 2020] [...] MOCKUP BEGIN mapcache_tileset_tile_get
-    [Fri Jan 10 16:47:37.032876 2020] [...] MOCKUP BEGIN mapcache_tileset_tile_get_without_subdimensions
-    [Fri Jan 10 16:47:37.032886 2020] [...] MOCKUP BEGIN mapcache_cache_tile_get
-    [Fri Jan 10 16:47:37.032896 2020] [...] MOCKUP BEGIN _mapcache_cache_disk_get
-    [Fri Jan 10 16:47:37.032908 2020] [...] checking for tile /share/caches/world/0/0/0.jpg
-    [Fri Jan 10 16:47:37.032936 2020] [...] MOCKUP END _mapcache_cache_disk_get
-    [Fri Jan 10 16:47:37.032941 2020] [...] MOCKUP END mapcache_cache_tile_get
-    [Fri Jan 10 16:47:37.032947 2020] [...] MOCKUP END mapcache_tileset_tile_get_without_subdimensions
-    [Fri Jan 10 16:47:37.032952 2020] [...] MOCKUP END mapcache_tileset_tile_get
-    [Fri Jan 10 16:47:37.032958 2020] [...] MOCKUP END mapcache_prefetch_tiles
-    [Fri Jan 10 16:47:37.032976 2020] [...] MOCKUP END mapcache_core_get_tile
-    [Fri Jan 10 16:47:37.032981 2020] [...] MOCKUP END mapcache_handler
+    [... 16:47:37.032595 ... pid 21682:tid 140040353081088 ...] mapcache quick handler hook on uri /catalog/wmts
+    [... 16:47:37.032824 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_handler
+    [... 16:47:37.032854 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_core_get_tile
+    [... 16:47:37.032861 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_prefetch_tiles
+    [... 16:47:37.032870 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_tileset_tile_get
+    [... 16:47:37.032876 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_tileset_tile_get_without_subdimensions
+    [... 16:47:37.032886 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_cache_tile_get
+    [... 16:47:37.032896 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN _mapcache_cache_disk_get
+    [... 16:47:37.032908 ... pid 21682:tid 140040353081088 ...] checking for tile /share/caches/world/0/0/0.jpg
+    [... 16:47:37.032936 ... pid 21682:tid 140040353081088 ...] MOCKUP END _mapcache_cache_disk_get
+    [... 16:47:37.032941 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_cache_tile_get
+    [... 16:47:37.032947 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_tileset_tile_get_without_subdimensions
+    [... 16:47:37.032952 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_tileset_tile_get
+    [... 16:47:37.032958 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_prefetch_tiles
+    [... 16:47:37.032976 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_core_get_tile
+    [... 16:47:37.032981 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_handler
 
 ### Getting a single tile from a SQLite cache
 
