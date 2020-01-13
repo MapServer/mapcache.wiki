@@ -138,15 +138,60 @@ The catalog of simulated products is composed of several product groups:
 
 ## Observations
 
-### Getting a single tile
+### Getting a single tile from a disk cache
 
-To illustrate how MapCache operates, let's request a single tile at level 0 on the "Low resolution World" layer. From command line on host with mockup running in Docker container, the instruction is:
+To illustrate how MapCache operates, let's request a single tile at level 0 on the "Low resolution World" layer, which is also the catalog basemap. From command line on host with mockup running in Docker container, the instruction is:
 
-    $ curl -s "http://localhost:8888/catalog/wmts?SERVICE=WMTS&REQUEST=GetTile&LAYER=base&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX=0&TILEROW=0&TILECOL=0" > img
+    $ curl -s "http://localhost:8888/catalog/wmts/1.0.0/base/default/GoogleMapsCompatible/0/0/0" > base-0-0-0.jpg
 
+With appropriate instrumentation in MapCache code, resulting Apache log shows the execution path from initial request to tile retrieval. It also gives various times along that execution path with a total duration of **157 µs** for `mapcache_handler()` execution:
 
+    [Fri Jan 10 16:47:37.032595 2020] [...] mapcache quick handler hook on uri /catalog/wmts
+    [Fri Jan 10 16:47:37.032824 2020] [...] MOCKUP BEGIN mapcache_handler
+    [Fri Jan 10 16:47:37.032854 2020] [...] MOCKUP BEGIN mapcache_core_get_tile
+    [Fri Jan 10 16:47:37.032861 2020] [...] MOCKUP BEGIN mapcache_prefetch_tiles
+    [Fri Jan 10 16:47:37.032870 2020] [...] MOCKUP BEGIN mapcache_tileset_tile_get
+    [Fri Jan 10 16:47:37.032876 2020] [...] MOCKUP BEGIN mapcache_tileset_tile_get_without_subdimensions
+    [Fri Jan 10 16:47:37.032886 2020] [...] MOCKUP BEGIN mapcache_cache_tile_get
+    [Fri Jan 10 16:47:37.032896 2020] [...] MOCKUP BEGIN _mapcache_cache_disk_get
+    [Fri Jan 10 16:47:37.032908 2020] [...] checking for tile /share/caches/world/0/0/0.jpg
+    [Fri Jan 10 16:47:37.032936 2020] [...] MOCKUP END _mapcache_cache_disk_get
+    [Fri Jan 10 16:47:37.032941 2020] [...] MOCKUP END mapcache_cache_tile_get
+    [Fri Jan 10 16:47:37.032947 2020] [...] MOCKUP END mapcache_tileset_tile_get_without_subdimensions
+    [Fri Jan 10 16:47:37.032952 2020] [...] MOCKUP END mapcache_tileset_tile_get
+    [Fri Jan 10 16:47:37.032958 2020] [...] MOCKUP END mapcache_prefetch_tiles
+    [Fri Jan 10 16:47:37.032976 2020] [...] MOCKUP END mapcache_core_get_tile
+    [Fri Jan 10 16:47:37.032981 2020] [...] MOCKUP END mapcache_handler
 
+### Getting a single tile from a SQLite cache
 
+A similar request is performed on a SQLite cache:
+
+    $ curl -s "http://localhost:8888/osm/wmts/1.0.0/wikimedia/default/GoogleMapsCompatible/0/0/0" > wikimedia-0-0-0.jpg
+
+This gives the following log (total duration: **1.19 ms**, with 850 µs in `_mapcache_cache_sqlite_get()` alone):
+
+    [... 10:06:15.149617 ... pid 476:tid 139635938281216 ...] mapcache quick handler hook on uri /osm/wmts
+    [... 10:06:15.149828 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_handler
+    [... 10:06:15.149860 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_core_get_tile
+    [... 10:06:15.149866 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_prefetch_tiles
+    [... 10:06:15.149880 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_tileset_tile_get
+    [... 10:06:15.149887 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_tileset_tile_get_without_subdimensions
+    [... 10:06:15.149896 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_cache_tile_get
+    [... 10:06:15.149907 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN _mapcache_cache_sqlite_get
+    [... 10:06:15.150757 ... pid 476:tid 139635938281216 ...] MOCKUP END _mapcache_cache_sqlite_get
+    [... 10:06:15.150771 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_cache_tile_get
+    [... 10:06:15.150776 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_tileset_tile_get_without_subdimensions
+    [... 10:06:15.150781 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_tileset_tile_get
+    [... 10:06:15.150786 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_prefetch_tiles
+    [... 10:06:15.150802 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_core_get_tile
+    [... 10:06:15.150807 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_handler
+
+### Getting a 4-tiles map from a SQLite cache
+
+Here, the WMS protocol is used to get a worldwide map at zoom level 1.
+
+    $ 
 
 
 
