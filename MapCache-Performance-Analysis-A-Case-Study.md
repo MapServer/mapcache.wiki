@@ -1,8 +1,18 @@
 ## Story and design
 
-A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 100km wide) and there are hundreds of products. Of course the browser should be as fast as possible.
+A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 100km wide) and there are hundreds of products.
 
 The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with second level dimensions in MapCache, so that new products can be added without interrupting MapCache service.
+
+Of course the catalog browser should be as fast as possible. Following are the results of an analysis carried out in this context to observe MapCache behaviour with respect to performance. The environment used to perform time measurements and the various configuration details are then described.
+
+## Results
+
+(tl;dr for impatient or hurried people)
+
+1. Disk caches are faster than SQLite caches (see: [Comparing caches](#observations_comparing-caches-disk-vs-sqlite)).
+
+2. By default, when requesting a map (WMS), tiles are fetched sequentially. To change this behaviour, the dedicated configuration option is `<threaded_fetching>true</threaded_fetching>`.
 
 
 ## Mockup
@@ -138,13 +148,17 @@ The catalog of simulated products is composed of several product groups:
 
 ## Observations
 
-### Getting a single tile from a disk cache
+### Comparing caches: disk vs. SQLite
 
-To illustrate how MapCache operates, let's request a single tile at level 0 on the "Low resolution World" layer, which is also the catalog basemap. From command line on host with mockup running in Docker container, the instruction is:
+To illustrate how MapCache operates, let's request a single tile at level 0 on the "Low resolution World" layer, which uses a disk cache, and on the "Wikimedia" layer, which uses a SQLite cache. From command line on host with mockup running in Docker container, the instruction is:
 
     $ curl -s "http://localhost:8888/catalog/wmts/1.0.0/base/default/GoogleMapsCompatible/0/0/0" > base-0-0-0.jpg
 
-With appropriate instrumentation in MapCache code, resulting Apache log shows the execution path from initial request to tile retrieval. It also gives various times along that execution path with a total duration of **157 µs** for `mapcache_handler()` execution:
+or
+
+    $ curl -s "http://localhost:8888/osm/wmts/1.0.0/wikimedia/default/GoogleMapsCompatible/0/0/0" > wikimedia-0-0-0.png
+
+With appropriate instrumentation in MapCache code, resulting Apache log shows the execution path from initial request to tile retrieval in both cases:
 
 <pre>
     [... 16:47:37.032595 ... pid 21682:tid 140040353081088 ...] mapcache quick handler hook on uri /catalog/wmts
@@ -154,9 +168,9 @@ With appropriate instrumentation in MapCache code, resulting Apache log shows th
     [... 16:47:37.032870 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_tileset_tile_get
     [... 16:47:37.032876 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_tileset_tile_get_without_subdimensions
     [... 16:47:37.032886 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN mapcache_cache_tile_get
-    [... 16:47:37.032896 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN _mapcache_cache_disk_get
+    [... 16:47:37.032896 ... pid 21682:tid 140040353081088 ...] MOCKUP BEGIN <b>_mapcache_cache_disk_get</b>
     [... 16:47:37.032908 ... pid 21682:tid 140040353081088 ...] checking for tile /share/caches/world/0/0/0.jpg
-    [... 16:47:37.032936 ... pid 21682:tid 140040353081088 ...] MOCKUP END _mapcache_cache_disk_get
+    [... 16:47:37.032936 ... pid 21682:tid 140040353081088 ...] MOCKUP END <b>_mapcache_cache_disk_get</b>
     [... 16:47:37.032941 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_cache_tile_get
     [... 16:47:37.032947 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_tileset_tile_get_without_subdimensions
     [... 16:47:37.032952 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_tileset_tile_get
@@ -164,14 +178,6 @@ With appropriate instrumentation in MapCache code, resulting Apache log shows th
     [... 16:47:37.032976 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_core_get_tile
     <b>[... 16:47:37.032981 ... pid 21682:tid 140040353081088 ...] MOCKUP END mapcache_handler</b>
 </pre>
-
-### Getting a single tile from a SQLite cache
-
-A similar request is performed on a SQLite cache:
-
-    $ curl -s "http://localhost:8888/osm/wmts/1.0.0/wikimedia/default/GoogleMapsCompatible/0/0/0" > wikimedia-0-0-0.jpg
-
-This gives the following log (total duration: **1.19 ms**, with 850 µs in `_mapcache_cache_sqlite_get()` alone):
 
 <pre>
     [... 10:06:15.149617 ... pid 476:tid 139635938281216 ...] mapcache quick handler hook on uri /osm/wmts
@@ -181,8 +187,8 @@ This gives the following log (total duration: **1.19 ms**, with 850 µs in `_map
     [... 10:06:15.149880 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_tileset_tile_get
     [... 10:06:15.149887 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_tileset_tile_get_without_subdimensions
     [... 10:06:15.149896 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN mapcache_cache_tile_get
-    [... 10:06:15.149907 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN _mapcache_cache_sqlite_get
-    [... 10:06:15.150757 ... pid 476:tid 139635938281216 ...] MOCKUP END _mapcache_cache_sqlite_get
+    [... 10:06:15.149907 ... pid 476:tid 139635938281216 ...] MOCKUP BEGIN <b>_mapcache_cache_sqlite_get</b>
+    [... 10:06:15.150757 ... pid 476:tid 139635938281216 ...] MOCKUP END <b>_mapcache_cache_sqlite_get</b>
     [... 10:06:15.150771 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_cache_tile_get
     [... 10:06:15.150776 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_tileset_tile_get_without_subdimensions
     [... 10:06:15.150781 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_tileset_tile_get
@@ -190,6 +196,9 @@ This gives the following log (total duration: **1.19 ms**, with 850 µs in `_map
     [... 10:06:15.150802 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_core_get_tile
     <b>[... 10:06:15.150807 ... pid 476:tid 139635938281216 ...] MOCKUP END mapcache_handler</b>
 </pre>
+
+
+
 
 ### Getting a 4-tiles map from a SQLite cache
 
