@@ -4,7 +4,65 @@ A satellite imagery provider wants a browser to display its product catalog. Eac
 
 The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with second level dimensions in MapCache, so that new products can be added without interrupting MapCache service.
 
-Of course the catalog browser should be as fast as possible. Following are the results of an analysis carried out in this context to observe MapCache behaviour with respect to performance. The environment used to perform time measurements and the various configuration details are then described.
+In order to validate or amend various design or implementation details, a mockup of that imagery browser is created with OpenLayers. It is fed with simulated satellite image products, which are actually built from OpenStreetMap data.
+
+As an illustration, the following picture shows a catalog displaying XXX imagery products over a low resolution basemap.
+
+[[/images/random_squares.png|align=center]]
+
+## The problem 
+
+Of course the catalog browser should be as fast as possible. But the above image takes about 20 seconds to be rendered on the mockup browser with default MapCache configuration. Worse, a WMS request of the same map needs YY seconds to be served.
+
+For improving this behaviour, one first needs to understand how MapCache retrieves tiles from its caches and assemble them to produce a composite map.
+
+## MapCache under the hood
+
+### Opening the hood
+
+The main observation point for this analysis is the Apache log where all Apache modules, including MapCache, are able to write data. Every log line is time tagged to the microsecond and is identified by module, by log level, by process and thread ID and by client IP address, e.g.:
+
+    [Mon Jan 06 13:44:11.716120 2020] [mapcache:debug] [pid 46:tid 140338173826816] mod_mapcache.c(448): [client 172.17.0.1:51862] mapcache quick handler hook on uri /world, referer: http://localhost:8888/ol/
+
+Some instrumentation is also needed in MapCache source code so that execution path can be followed and timed. The basic idea is to insert debug traces at places of interest, in particular at function beginning and end. This first example shows how to measure the overall time needed by MapCache to serve a request.
+
+<pre>
+    $ git diff -U1 apache/mod_mapcache.c
+    <i>diff --git a/apache/mod_mapcache.c b/apache/mod_mapcache.c
+    index 5e5c437..b081d70 100644
+    --- a/apache/mod_mapcache.c
+    +++ b/apache/mod_mapcache.c</i>
+    <i>@@ -345,2 +345,3 @@ static int mapcache_handler(request_rec *r, mapcache_alias_entry *alias_entry) {</i>
+ 
+    <b>+  ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "MOCKUP BEGIN mapcache_handler");</b>
+       //ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "mapcache dispatch %s",r->path_info);
+    <i>@@ -439,2 +443,3 @@ static int mapcache_handler(request_rec *r, mapcache_alias_entry *alias_entry) {</i>
+       }
+    <b>+  ap_log_rerror(APLOG_MARK, APLOG_DEBUG, 0, r, "MOCKUP END mapcache_handler");</b>
+       return write_http_response(apache_)ctx,http_response);
+</pre>
+
+When a request is sent to MapCache, the following debug traces are written in Apache log:
+
+    [Wed Jan 15 12:17:50.503563 2020] [mapcache:debug] [pid 4323:tid 139713916184320] mod_mapcache.c(346): [client 127.0.0.1:38854] MOCKUP BEGIN mapcache_handler
+    [Wed Jan 15 12:17:50.704452 2020] [mapcache:debug] [pid 4323:tid 139713916184320] mod_mapcache.c(444): [client 127.0.0.1:38854] MOCKUP END mapcache_handler
+
+A specific tool `parselog.sh` is provided with the mockup to make this log more readable and concise: Traces are arranged by thread, they hightlight execution call graph with appropriate indentation, and they give duration in microseconds for each BEGIN/END pair.
+
+    Thread #4323:139713916184320:0:
+       {'BEGIN:mapcache_handler': 200889}
+       {'END..:mapcache_handler': 200889}
+
+
+### Fetching a single tile from a simple cache
+
+
+
+<hr>
+(work in progress)
+<hr>
+
+Following are the results of an analysis carried out in this context to observe MapCache behaviour with respect to performance. The environment used to perform time measurements and the various configuration details are then described.
 
 ## Results
 
