@@ -126,12 +126,12 @@ Thread #4323:139712970864384:0:
          {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 338}
            {'BEGIN:mapcache_cache_tile_get': 306}
              {'BEGIN:_mapcache_cache_sqlite_get': 268}
-             {'END..:_mapcache_cache_sqlite_get': 268}                                                                                                                                                                                                                         
-           {'END..:mapcache_cache_tile_get': 306}                                                                                                                                                                                                                              
-         {'END..:mapcache_tileset_tile_get_without_subdimensions': 338}                                                                                                                                                                                                        
-       {'END..:mapcache_tileset_tile_get': 370}                                                                                                                                                                                                                                
-     {'END..:mapcache_prefetch_tiles': 90201}                                                                                                                                                                                                                                  
-   {'END..:mapcache_handler': 124496}                                                                                                                          
+             {'END..:_mapcache_cache_sqlite_get': 268}
+           {'END..:mapcache_cache_tile_get': 306}
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 338}
+       {'END..:mapcache_tileset_tile_get': 370}
+     {'END..:mapcache_prefetch_tiles': 90201}
+   {'END..:mapcache_handler': 124496}
 ```
 
 
@@ -185,7 +185,7 @@ Client-side observations include all possible delays from local system load to n
 
 On client-side, one can measure how long a tile or a map is served. This feature is provided by "Developer" menu on common graphic web browsers. This is also possible on a Linux command line interface with a combination of `time` and `curl` commands, e.g.:
 
-    $ time curl -s "http://localhost:8888/world/wmts?SERVICE=WMTS&REQUEST=GetTile&LAYER=world&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX=0&TILEROW=0&TILECOL=0 > tile
+    $ time curl -s "http://localhost:8888/world/wmts?SERVICE=WMTS&REQUEST=GetTile&LAYER=world&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX=0&TILEROW=0&TILECOL=0" > tile
 
     real    0m0.078s
     user    0m0.035s
