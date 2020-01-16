@@ -134,6 +134,21 @@ Thread #4323:139712970864384:0:
    {'END..:mapcache_handler': 124496}
 ```
 
+It is worth noting that only one thread is involved. A configuration option exists to change this behaviour (see [[MapCache configuration documentation|https://mapserver.org/mapcache/config.html#mapcache-config-threaded-fetching]]):
+
+```xml
+<mapcache>
+  <threaded_fetching>true</threaded_fetching>
+```
+
+When this option is enabled, each tile of a map is fetched in its own thread:
+
+```
+```
+
+## Fetching a single tile from an imagery catalog
+
+In this example the request is a single tile featuring four selected products from the catalog: Everest, Aconcagua, Elbrus and Kilimanjaro.
 
 
 
