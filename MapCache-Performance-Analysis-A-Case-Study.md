@@ -1,4 +1,6 @@
-## Story and design
+[[_TOC_]]
+
+# Story and design
 
 A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 100km wide) and there are hundreds of products.
 
@@ -10,15 +12,15 @@ As an illustration, the following picture shows a catalog displaying XXX imagery
 
 [[/images/random_squares.png|align=center]]
 
-## The problem 
+# The problem 
 
 Of course the catalog browser should be as fast as possible. But the above image takes about 20 seconds to be rendered on the mockup browser with default MapCache configuration. Worse, a WMS request of the same map needs YY seconds to be served.
 
 For improving this behaviour, one first needs to understand how MapCache retrieves tiles from its caches and assemble them to produce a composite map.
 
-## MapCache under the hood
+# MapCache under the hood
 
-### Opening the hood
+## Opening the hood
 
 The main observation point for this analysis is the Apache log where all Apache modules, including MapCache, are able to write data. Every log line is time tagged to the microsecond and is identified by module, by log level, by process and thread ID and by client IP address, e.g.:
 
@@ -54,13 +56,88 @@ A specific tool `parselog.sh` is provided with the mockup to make this log more 
        {'END..:mapcache_handler': 200889}
 
 
-### Fetching a single tile from a simple cache
+## Fetching a single tile from a simple cache
+
+With appropriate instrumentation, the execution  path from initial request to tile retrieval can be observed. For instance, let's fetch a tile and analyze resulting Apache log:
+
+```
+# cp /dev/null /var/log/apache2/error.log
+# curl -s "http://localhost:80/catalog/wmts/1.0.0/base/default/GoogleMapsCompatible/0/0/0" > tile.jpg
+# /share/bin/parselog.py < /var/log/apache2/error.log
+```
+```
+Thread #4322:139713776170752:0:
+   {'BEGIN:mapcache_handler': 37567}
+     {'BEGIN:mapcache_core_get_tile': 20584}
+       {'BEGIN:mapcache_prefetch_tiles': 326}
+         {'BEGIN:mapcache_tileset_tile_get': 281}
+           {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 240}
+             {'BEGIN:mapcache_cache_tile_get': 197}
+               {'BEGIN:_mapcache_cache_disk_get': 152}
+               {'END..:_mapcache_cache_disk_get': 152}
+             {'END..:mapcache_cache_tile_get': 197}
+           {'END..:mapcache_tileset_tile_get_without_subdimensions': 240}
+         {'END..:mapcache_tileset_tile_get': 281}
+       {'END..:mapcache_prefetch_tiles': 326}
+     {'END..:mapcache_core_get_tile': 20584}
+   {'END..:mapcache_handler': 37567}
+```
+
+Unsurprisingly, the execution path flows from the module handler down to the actual tile retrieval in a disk cache.
+
+## Fetching a 2x2 tiles map from a simple cache
+
+A map composed of 4 tiles leads to a similar execution path, only with more steps:
+
+```
+# cp /dev/null /var/log/apache2/error.log
+# curl -s http://localhost:8888/osm?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=512&HEIGHT=512&SRS=EPSG:3857&LAYERS=wikimedia" > map.jpg
+# /share/bin/parselog.py < /var/log/apache2/error.log
+```
+```
+Thread #4323:139712970864384:0:
+   {'BEGIN:mapcache_handler': 124496}
+     {'BEGIN:mapcache_prefetch_tiles': 90201}
+       {'BEGIN:mapcache_tileset_tile_get': 88432}
+         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 88409}
+           {'BEGIN:mapcache_cache_tile_get': 88383}
+             {'BEGIN:_mapcache_cache_sqlite_get': 88324}
+             {'END..:_mapcache_cache_sqlite_get': 88324}
+           {'END..:mapcache_cache_tile_get': 88383}
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 88409}
+       {'END..:mapcache_tileset_tile_get': 88432}
+       {'BEGIN:mapcache_tileset_tile_get': 1047}
+         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1013}
+           {'BEGIN:mapcache_cache_tile_get': 976}
+             {'BEGIN:_mapcache_cache_sqlite_get': 906}
+             {'END..:_mapcache_cache_sqlite_get': 906}
+           {'END..:mapcache_cache_tile_get': 976}
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 1013}
+       {'END..:mapcache_tileset_tile_get': 1047}
+       {'BEGIN:mapcache_tileset_tile_get': 281}
+         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 247}
+           {'BEGIN:mapcache_cache_tile_get': 197}
+             {'BEGIN:_mapcache_cache_sqlite_get': 161}
+             {'END..:_mapcache_cache_sqlite_get': 161}
+           {'END..:mapcache_cache_tile_get': 197}
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 247}
+       {'END..:mapcache_tileset_tile_get': 281}
+       {'BEGIN:mapcache_tileset_tile_get': 370}
+         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 338}
+           {'BEGIN:mapcache_cache_tile_get': 306}
+             {'BEGIN:_mapcache_cache_sqlite_get': 268}
+             {'END..:_mapcache_cache_sqlite_get': 268}                                                                                                                                                                                                                         
+           {'END..:mapcache_cache_tile_get': 306}                                                                                                                                                                                                                              
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 338}                                                                                                                                                                                                        
+       {'END..:mapcache_tileset_tile_get': 370}                                                                                                                                                                                                                                
+     {'END..:mapcache_prefetch_tiles': 90201}                                                                                                                                                                                                                                  
+   {'END..:mapcache_handler': 124496}                                                                                                                          
+```
 
 
 
-<hr>
-(work in progress)
-<hr>
+
+# Work in progress
 
 Following are the results of an analysis carried out in this context to observe MapCache behaviour with respect to performance. The environment used to perform time measurements and the various configuration details are then described.
 
