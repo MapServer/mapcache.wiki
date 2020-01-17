@@ -1,5 +1,6 @@
 [[_TOC_]]
 
+
 # Story and design
 
 A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 100km wide) and there are hundreds of products.
@@ -8,17 +9,34 @@ The solution is built around MapCache serving selected products through its WMS/
 
 In order to validate or amend various design or implementation details, a mockup of that imagery browser is created with OpenLayers. It is fed with simulated satellite image products, which are actually built from OpenStreetMap data.
 
-As an illustration, the following picture shows a catalog displaying XXX imagery products over a low resolution basemap.
+As an illustration, the following picture (scaled here at 50%) shows a catalog displaying 400 imagery products spread over USA, Europe and Australia on a low resolution basemap.
 
-[[/images/random_squares.png|align=center]]
+[[/images/catalog-z0.jpg|width=512px|align=center]]
+
 
 # The problem 
 
-Of course the catalog browser should be as fast as possible. But the above image takes about 20 seconds to be rendered on the mockup browser with default MapCache configuration. Worse, a WMS request of the same map needs YY seconds to be served.
+Of course the catalog browser should be as fast as possible. But the above image takes about 5 seconds to be rendered on the mockup browser with default MapCache configuration. Worse, a WMS request of the same map needs about 7 seconds to be served.
 
 For improving this behaviour, one first needs to understand how MapCache retrieves tiles from its caches and assemble them to produce a composite map.
 
+
 # MapCache under the hood
+
+The easiest way of measuring MapCache performance is to time WMS or WMTS requests from any HTTP client. This is as close as can be observed from the user perspective and their feeling about MapCache performance.
+
+This timing feature is provided by "Developer" menu on common graphic web browsers. This is also possible on a Linux command line interface with a combination of `time` and `curl` commands, e.g.:
+
+```
+$ time curl -s "http://localhost:8888/world/wmts/1.0.0/world/default/GoogleMapsCompatible/0/0/0" > tile.jpg
+```
+```
+real    0m0.078s
+user    0m0.035s
+sys     0m0.013s
+```
+
+Nevertheless, a better understanding of how MapCache works and where performance can be improved is achieved by opening the hood.
 
 ## Opening the hood
 
@@ -87,11 +105,13 @@ Unsurprisingly, the execution path flows from the module handler down to the act
 
 ## Fetching a 2x2 tiles map from a simple cache
 
+### Single-threaded tiles
+
 A map composed of 4 tiles leads to a similar execution path, only with more steps:
 
 ```
 # cp /dev/null /var/log/apache2/error.log
-# curl -s http://localhost:8888/osm?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=512&HEIGHT=512&SRS=EPSG:3857&LAYERS=wikimedia" > map.jpg
+# curl -s "http://localhost:80/osm?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=512&HEIGHT=512&SRS=EPSG:3857&LAYERS=wikimedia" > map.jpg
 # /share/bin/parselog.py < /var/log/apache2/error.log
 ```
 ```
@@ -134,7 +154,9 @@ Thread #4323:139712970864384:0:
    {'END..:mapcache_handler': 124496}
 ```
 
-It is worth noting that only one thread is involved. A configuration option exists to change this behaviour (see [[MapCache configuration documentation|https://mapserver.org/mapcache/config.html#mapcache-config-threaded-fetching]]):
+### Multi-threaded tiles
+
+In the previous example it is worth noting that only one thread is involved. A configuration option exists to change this behaviour (see [[MapCache configuration documentation|https://mapserver.org/mapcache/config.html#mapcache-config-threaded-fetching]]):
 
 ```xml
 <mapcache>
@@ -144,13 +166,137 @@ It is worth noting that only one thread is involved. A configuration option exis
 When this option is enabled, each tile of a map is fetched in its own thread:
 
 ```
+Thread #2865:139904063371008:0:
+   {'BEGIN:_thread_get_tile': 699}
+     {'BEGIN:mapcache_tileset_tile_get': 680}
+       {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 668}
+         {'BEGIN:mapcache_cache_tile_get': 655}
+           {'BEGIN:_mapcache_cache_sqlite_get': 640}
+           {'END..:_mapcache_cache_sqlite_get': 640}
+         {'END..:mapcache_cache_tile_get': 655}
+       {'END..:mapcache_tileset_tile_get_without_subdimensions': 668}
+     {'END..:mapcache_tileset_tile_get': 680}
+   {'END..:_thread_get_tile': 699}
+
+Thread #2865:139904415667968:0:
+   {'BEGIN:_thread_get_tile': 1264}
+     {'BEGIN:mapcache_tileset_tile_get': 1238}
+       {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1223}
+         {'BEGIN:mapcache_cache_tile_get': 1209}
+           {'BEGIN:_mapcache_cache_sqlite_get': 1066}
+           {'END..:_mapcache_cache_sqlite_get': 1066}
+         {'END..:mapcache_cache_tile_get': 1209}
+       {'END..:mapcache_tileset_tile_get_without_subdimensions': 1223}
+     {'END..:mapcache_tileset_tile_get': 1238}
+   {'END..:_thread_get_tile': 1264}
+
+Thread #2865:139904054978304:0:
+   {'BEGIN:_thread_get_tile': 1032}
+     {'BEGIN:mapcache_tileset_tile_get': 1007}
+       {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 995}
+         {'BEGIN:mapcache_cache_tile_get': 979}
+           {'BEGIN:_mapcache_cache_sqlite_get': 937}
+           {'END..:_mapcache_cache_sqlite_get': 937}
+         {'END..:mapcache_cache_tile_get': 979}
+       {'END..:mapcache_tileset_tile_get_without_subdimensions': 995}
+     {'END..:mapcache_tileset_tile_get': 1007}
+   {'END..:_thread_get_tile': 1032}
+
+Thread #2865:139904046585600:0:
+   {'BEGIN:_thread_get_tile': 467}
+     {'BEGIN:mapcache_tileset_tile_get': 145}
+       {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 125}
+         {'BEGIN:mapcache_cache_tile_get': 111}
+           {'BEGIN:_mapcache_cache_sqlite_get': 96}
+           {'END..:_mapcache_cache_sqlite_get': 96}
+         {'END..:mapcache_cache_tile_get': 111}
+       {'END..:mapcache_tileset_tile_get_without_subdimensions': 125}
+     {'END..:mapcache_tileset_tile_get': 145}
+   {'END..:_thread_get_tile': 467}
+
+Thread #2865:139905445218048:0:
+   {'BEGIN:mapcache_handler': 14401}
+     {'BEGIN:mapcache_prefetch_tiles': 1515}
+     {'END..:mapcache_prefetch_tiles': 1515}
+   {'END..:mapcache_handler': 14401}
 ```
 
 ## Fetching a single tile from an imagery catalog
 
+### Single-threaded subtiles
+
 In this example the request is a single tile featuring four selected products from the catalog: Everest, Aconcagua, Elbrus and Kilimanjaro.
 
+```
+# cp /dev/null /var/log/apache2/error.log
+# curl -s "http://localhost:80/catalog?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=256&HEIGHT=256&SRS=EPSG:3857&LAYERS=base,catalog&DIM_PRODUCT=peak" > map.jpg
+# /share/bin/parselog.py < /var/log/apache2/error.log
+```
+```
+Thread #3557:140287389202176:0:
+   {'BEGIN:mapcache_handler': 15065}
+     {'BEGIN:mapcache_core_get_tile': 14960}
+       {'BEGIN:mapcache_prefetch_tiles': 11488}
+         {'BEGIN:mapcache_tileset_tile_get': 118}
+           {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 101}
+             {'BEGIN:mapcache_cache_tile_get': 78}
+               {'BEGIN:_mapcache_cache_disk_get': 56}
+               {'END..:_mapcache_cache_disk_get': 56}
+             {'END..:mapcache_cache_tile_get': 78}
+           {'END..:mapcache_tileset_tile_get_without_subdimensions': 101}
+         {'END..:mapcache_tileset_tile_get': 118}
+         {'BEGIN:mapcache_tileset_tile_get': 11345}
+           {'BEGIN:mapcache_tileset_tile_get_with_subdimensions': 11332}
+             {'BEGIN:mapcache_tileset_tile_set_get_with_subdimensions': 11308}
+               {'BEGIN:mapcache_dimension_get_entries_for_value': 1071}
+               {'END..:mapcache_dimension_get_entries_for_value': 1071}
+               {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 462}
+                 {'BEGIN:mapcache_cache_tile_get': 445}
+                   {'BEGIN:_mapcache_cache_sqlite_get': 418}
+                   {'END..:_mapcache_cache_sqlite_get': 418}
+                 {'END..:mapcache_cache_tile_get': 445}
+               {'END..:mapcache_tileset_tile_get_without_subdimensions': 462}
+               {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 416}
+                 {'BEGIN:mapcache_cache_tile_get': 401}
+                   {'BEGIN:_mapcache_cache_sqlite_get': 381}
+                   {'END..:_mapcache_cache_sqlite_get': 381}
+                 {'END..:mapcache_cache_tile_get': 401}
+               {'END..:mapcache_tileset_tile_get_without_subdimensions': 416}
+               {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 355}
+                 {'BEGIN:mapcache_cache_tile_get': 334}
+                   {'BEGIN:_mapcache_cache_sqlite_get': 314}
+                   {'END..:_mapcache_cache_sqlite_get': 314}
+                 {'END..:mapcache_cache_tile_get': 334}
+               {'END..:mapcache_tileset_tile_get_without_subdimensions': 355}
+               {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 333}
+                 {'BEGIN:mapcache_cache_tile_get': 307}
+                   {'BEGIN:_mapcache_cache_sqlite_get': 290}
+                   {'END..:_mapcache_cache_sqlite_get': 290}
+                 {'END..:mapcache_cache_tile_get': 307}
+               {'END..:mapcache_tileset_tile_get_without_subdimensions': 333}
+             {'END..:mapcache_tileset_tile_set_get_with_subdimensions': 11308}
+           {'END..:mapcache_tileset_tile_get_with_subdimensions': 11332}
+         {'END..:mapcache_tileset_tile_get': 11345}
+       {'END..:mapcache_prefetch_tiles': 11488}
+     {'END..:mapcache_core_get_tile': 14960}
+   {'END..:mapcache_handler': 15065}
+```
 
+From the tileset/layer point of view, two tiles are fetched (`&LAYERS=base,catalog`): one for the basemap and the other for the requested products in catalog (`&DIM_PRODUCT=peak`). This second tile is indeed composed of four subtiles, one for each product matching the dimension value (Everest, Aconcagua, Elbrus and Kilimanjaro).
+
+### Multi-threaded subtiles
+
+Following a similar logic as for maps, one can configure MapCache to spawn a thread for every subtile to be fetched (see [[MapCache Tileset Dimensions Documentation|https://mapserver.org/mapcache/dimensions.html#tile-fetching-policies]].
+
+```xml
+<dimensions>
+    <assembly_threaded_fetching maxzoom="5">true</assembly_threaded_fetching>
+```
+
+When this option is enabled, subtiles are fetched in their own thread.
+
+```
+```
 
 # Work in progress
 
