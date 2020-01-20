@@ -1,5 +1,70 @@
+
+(*Note: This work has been carried out on a development version of MapCache 1.10. Some information may be wrong on earlier releases*)
+
 [[_TOC_]]
 
+# Synthesis
+
+(TL;DR for hurried or impatient people)
+
+**Single-threaded, multi-threaded**
+
+By default, MapCache works in a single thread. When an incoming request involves fetching multiple tiles, it may be desirable to assign a thread for each tile fetch. Two configuration options exist to enable multi-threaded fetching:
+
+- At `<mapcache>` level for fetching tiles of a map (WMS):
+
+   ```xml
+   <mapcache>
+      <threaded_fetching>true</threaded_fetching>
+   ```
+
+- At `<dimensions>` level for fetching subtiles to assemble into a tile:
+
+   ```xml
+   <dimensions>
+       <assembly_threaded_fetching maxzoom="5">true</assembly_threaded_fetching>
+   ```
+
+**Narrowing subtile selection for second level dimension**
+
+The `<validate_query>` element defines a query returning the list of sub-dimension entries for a given dimension value. It should be tuned so as to minimize the number of returned entries and therefore the number of subtiles to be fetched. For example to narrow query results to relevant geographical extends:
+
+- A `<validate_query>` without geographical filter:
+
+   ```xml
+   <validate_query>
+      SELECT subtile FROM catalog
+       WHERE keyword LIKE "%"|| :dim ||"%"
+   </validate_query>
+   ```
+
+- A `<validate_query>` with geographical filter:
+
+   ```xml
+   <validate_query>
+      SELECT subtile FROM catalog
+       WHERE keyword LIKE "%"|| :dim ||"%"
+         AND minx &lt;= :maxx AND maxx &gt;= :minx
+         AND miny &lt;= :maxy and maxy &gt;= :miny
+   </validate_query>
+   ```
+
+**Requesting second level dimension entries at tile or at map level**
+
+By default, MapCache runs `<validate_query>` of second level dimensions for every requested tile of a map. When this involves slow remote PostgreSQL or ElasticSearch servers, it may be desirable to send the query only once for the whole map. A configuration option at the `<dimension>` level exists to enable this behaviour:
+
+```xml
+<dimension>
+   <wms_querybymap>true</querybymap>
+```
+
+**Checking indexes of SQLite caches**
+
+As obvious as it may seem, verifying that SQLite caches are configured with speed in mind may sometimes improve query performances. Adding an index can contribute to that goal, e.g.:
+
+```sql
+CREATE UNIQUE INDEX xyz ON tiles (x,y,z);
+```
 
 # Story and design
 
@@ -9,7 +74,7 @@ The solution is built around MapCache serving selected products through its WMS/
 
 In order to validate or amend various design or implementation details, a mockup of that imagery browser is created with OpenLayers. It is fed with simulated satellite image products, which are actually built from OpenStreetMap data.
 
-As an illustration, the following picture (scaled here at 50%) shows a catalog displaying 400 imagery products spread over USA, Europe and Australia on a low resolution basemap.
+As an illustration, the following picture (downscaled here at 50%) shows a catalog displaying 400 imagery products spread over USA, Europe and Australia on a low resolution basemap.
 
 [[/images/catalog-z0.jpg|width=512px|align=center]]
 
