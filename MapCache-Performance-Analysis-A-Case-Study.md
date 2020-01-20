@@ -1,4 +1,3 @@
-
 (*Note: This work has been carried out on a development version of MapCache 1.10. Some information may be wrong on earlier releases*)
 
 [[_TOC_]]
@@ -55,7 +54,7 @@ By default, MapCache runs `<validate_query>` of second level dimensions for ever
 
 ```xml
 <dimension>
-   <wms_querybymap>true</querybymap>
+   <wms_querybymap minzoom="7">true</querybymap>
 ```
 
 **Checking indexes of SQLite caches**
