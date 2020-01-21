@@ -21,7 +21,7 @@ By default, MapCache works in a single thread. When an incoming request involves
 
    ```xml
    <dimensions>
-       <assembly_threaded_fetching maxzoom="5">true</assembly_threaded_fetching>
+       <assembly_threaded_fetching>true</assembly_threaded_fetching>
    ```
 
 **Narrowing subtile selection for second level dimension**
@@ -44,7 +44,7 @@ The `<validate_query>` element defines a query returning the list of sub-dimensi
       SELECT subtile FROM catalog
        WHERE keyword LIKE "%"|| :dim ||"%"
          AND minx &lt;= :maxx AND maxx &gt;= :minx
-         AND miny &lt;= :maxy and maxy &gt;= :miny
+         AND miny &lt;= :maxy AND maxy &gt;= :miny
    </validate_query>
    ```
 
@@ -54,7 +54,7 @@ By default, MapCache runs `<validate_query>` of second level dimensions for ever
 
 ```xml
 <dimension>
-   <wms_querybymap minzoom="7">true</querybymap>
+   <wms_querybymap>true</querybymap>
 ```
 
 **Checking indexes of SQLite caches**
@@ -360,7 +360,291 @@ Following a similar logic as for maps, one can configure MapCache to spawn a thr
 When this option is enabled, subtiles are fetched in their own thread.
 
 ```
+# cp /dev/null /var/log/apache2/error.log
+# curl -s "http://localhost:80/catalog-amt?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=256&HEIGHT=256&SRS=EPSG:3857&LAYERS=base,catalog&DIM_PRODUCT=peak" > map.jpg
+# /share/bin/parselog.py < /var/log/apache2/error.log
 ```
+```
+Thread #74:140616306497280:0:
+   {'BEGIN:_thread_get_subtile': 1178}
+     {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1144}
+       {'BEGIN:mapcache_cache_tile_get': 1123}
+         {'BEGIN:_mapcache_cache_sqlite_get': 1092}
+         {'END..:_mapcache_cache_sqlite_get': 1092}
+       {'END..:mapcache_cache_tile_get': 1123}
+     {'END..:mapcache_tileset_tile_get_without_subdimensions': 1144}
+   {'END..:_thread_get_subtile': 1178}
+
+Thread #74:140615350220544:0:
+   {'BEGIN:_thread_get_subtile': 1038}
+     {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1010}
+       {'BEGIN:mapcache_cache_tile_get': 989}
+         {'BEGIN:_mapcache_cache_sqlite_get': 949}
+         {'END..:_mapcache_cache_sqlite_get': 949}
+       {'END..:mapcache_cache_tile_get': 989}
+     {'END..:mapcache_tileset_tile_get_without_subdimensions': 1010}
+   {'END..:_thread_get_subtile': 1038}
+
+Thread #74:140615341827840:0:
+   {'BEGIN:_thread_get_subtile': 1053}
+     {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 980}
+       {'BEGIN:mapcache_cache_tile_get': 957}
+         {'BEGIN:_mapcache_cache_sqlite_get': 931}
+         {'END..:_mapcache_cache_sqlite_get': 931}
+       {'END..:mapcache_cache_tile_get': 957}
+     {'END..:mapcache_tileset_tile_get_without_subdimensions': 980}
+   {'END..:_thread_get_subtile': 1053}
+
+Thread #74:140615333435136:0:
+   {'BEGIN:_thread_get_subtile': 607}
+     {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 546}
+       {'BEGIN:mapcache_cache_tile_get': 523}
+         {'BEGIN:_mapcache_cache_sqlite_get': 486}
+         {'END..:_mapcache_cache_sqlite_get': 486}
+       {'END..:mapcache_cache_tile_get': 523}
+     {'END..:mapcache_tileset_tile_get_without_subdimensions': 546}
+   {'END..:_thread_get_subtile': 607}
+
+Thread #74:140616440715008:0:
+   {'BEGIN:mapcache_handler': 14558}
+     {'BEGIN:mapcache_core_get_tile': 14514}
+       {'BEGIN:mapcache_prefetch_tiles': 11195}
+         {'BEGIN:mapcache_tileset_tile_get': 102}
+           {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 86}
+             {'BEGIN:mapcache_cache_tile_get': 68}
+               {'BEGIN:_mapcache_cache_disk_get': 52}
+               {'END..:_mapcache_cache_disk_get': 52}
+             {'END..:mapcache_cache_tile_get': 68}
+           {'END..:mapcache_tileset_tile_get_without_subdimensions': 86}
+         {'END..:mapcache_tileset_tile_get': 102}
+         {'BEGIN:mapcache_tileset_tile_get': 11070}
+           {'BEGIN:mapcache_tileset_tile_get_with_subdimensions': 11055}
+             {'BEGIN:mapcache_tileset_tile_set_get_with_subdimensions': 11024}
+               {'BEGIN:mapcache_dimension_get_entries_for_value': 657}
+               {'END..:mapcache_dimension_get_entries_for_value': 657}
+             {'END..:mapcache_tileset_tile_set_get_with_subdimensions': 11024}
+           {'END..:mapcache_tileset_tile_get_with_subdimensions': 11055}
+         {'END..:mapcache_tileset_tile_get': 11070}
+       {'END..:mapcache_prefetch_tiles': 11195}
+     {'END..:mapcache_core_get_tile': 14514}
+   {'END..:mapcache_handler': 14558}
+```
+
+## Fetching a 2x2 tiles map from an imagery catalog
+
+In this example, the request is a map composed of 4 tiles and featuring the same four products from the catalog as in the previous section: Everest, Aconcagua, Elbrus and Kilimanjaro. For clarity, single-threaded fetching is selected.
+
+```
+# cp /dev/null /var/log/apache2/error.log
+# curl -s "http://localhost:80/catalog-amt?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=512&HEIGHT=512&SRS=EPSG:3857&LAYERS=base,catalog&DIM_PRODUCT=peak" > map.jpg
+# /share/bin/parselog.py < /var/log/apache2/error.log
+```
+```
+Thread #74:140616449107712:0:
+   {'BEGIN:mapcache_handler': 115246}
+     {'BEGIN:mapcache_prefetch_tiles': 20978}
+       {'BEGIN:mapcache_tileset_tile_get': 125}
+         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 108}
+           {'BEGIN:mapcache_cache_tile_get': 91}
+             {'BEGIN:_mapcache_cache_disk_get': 73}
+             {'END..:_mapcache_cache_disk_get': 73}
+           {'END..:mapcache_cache_tile_get': 91}
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 108}
+       {'END..:mapcache_tileset_tile_get': 125}
+       {'BEGIN:mapcache_tileset_tile_get': 98}
+         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 82}
+           {'BEGIN:mapcache_cache_tile_get': 66}
+             {'BEGIN:_mapcache_cache_disk_get': 49}
+             {'END..:_mapcache_cache_disk_get': 49}
+           {'END..:mapcache_cache_tile_get': 66}
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 82}
+       {'END..:mapcache_tileset_tile_get': 98}
+       {'BEGIN:mapcache_tileset_tile_get': 102}
+         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 86}
+           {'BEGIN:mapcache_cache_tile_get': 70}
+             {'BEGIN:_mapcache_cache_disk_get': 53}
+             {'END..:_mapcache_cache_disk_get': 53}
+           {'END..:mapcache_cache_tile_get': 70}
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 86}
+       {'END..:mapcache_tileset_tile_get': 102}
+       {'BEGIN:mapcache_tileset_tile_get': 93}
+         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 77}
+           {'BEGIN:mapcache_cache_tile_get': 61}
+             {'BEGIN:_mapcache_cache_disk_get': 44}
+             {'END..:_mapcache_cache_disk_get': 44}
+           {'END..:mapcache_cache_tile_get': 61}
+         {'END..:mapcache_tileset_tile_get_without_subdimensions': 77}
+       {'END..:mapcache_tileset_tile_get': 93}
+       {'BEGIN:mapcache_tileset_tile_get': 12954}
+         {'BEGIN:mapcache_tileset_tile_get_with_subdimensions': 12940}
+           {'BEGIN:mapcache_tileset_tile_set_get_with_subdimensions': 12927}
+             {'BEGIN:mapcache_dimension_get_entries_for_value': 7236}
+             {'END..:mapcache_dimension_get_entries_for_value': 7236}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1994}
+               {'BEGIN:mapcache_cache_tile_get': 1964}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 1935}
+                 {'END..:_mapcache_cache_sqlite_get': 1935}
+               {'END..:mapcache_cache_tile_get': 1964}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 1994}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1707}
+               {'BEGIN:mapcache_cache_tile_get': 1688}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 1661}
+                 {'END..:_mapcache_cache_sqlite_get': 1661}
+               {'END..:mapcache_cache_tile_get': 1688}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 1707}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 283}
+               {'BEGIN:mapcache_cache_tile_get': 270}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 252}
+                 {'END..:_mapcache_cache_sqlite_get': 252}
+               {'END..:mapcache_cache_tile_get': 270}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 283}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1614}
+               {'BEGIN:mapcache_cache_tile_get': 1601}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 1578}
+                 {'END..:_mapcache_cache_sqlite_get': 1578}
+               {'END..:mapcache_cache_tile_get': 1601}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 1614}
+           {'END..:mapcache_tileset_tile_set_get_with_subdimensions': 12927}
+         {'END..:mapcache_tileset_tile_get_with_subdimensions': 12940}
+       {'END..:mapcache_tileset_tile_get': 12954}
+       {'BEGIN:mapcache_tileset_tile_get': 2206}
+         {'BEGIN:mapcache_tileset_tile_get_with_subdimensions': 2187}
+           {'BEGIN:mapcache_tileset_tile_set_get_with_subdimensions': 2176}
+             {'BEGIN:mapcache_dimension_get_entries_for_value': 105}
+             {'END..:mapcache_dimension_get_entries_for_value': 105}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 223}
+               {'BEGIN:mapcache_cache_tile_get': 213}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 200}
+                 {'END..:_mapcache_cache_sqlite_get': 200}
+               {'END..:mapcache_cache_tile_get': 213}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 223}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 225}
+               {'BEGIN:mapcache_cache_tile_get': 214}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 199}
+                 {'END..:_mapcache_cache_sqlite_get': 199}
+               {'END..:mapcache_cache_tile_get': 214}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 225}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1381}
+               {'BEGIN:mapcache_cache_tile_get': 1370}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 1352}
+                 {'END..:_mapcache_cache_sqlite_get': 1352}
+               {'END..:mapcache_cache_tile_get': 1370}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 1381}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 205}
+               {'BEGIN:mapcache_cache_tile_get': 189}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 178}
+                 {'END..:_mapcache_cache_sqlite_get': 178}
+               {'END..:mapcache_cache_tile_get': 189}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 205}
+           {'END..:mapcache_tileset_tile_set_get_with_subdimensions': 2176}
+         {'END..:mapcache_tileset_tile_get_with_subdimensions': 2187}
+       {'END..:mapcache_tileset_tile_get': 2206}
+       {'BEGIN:mapcache_tileset_tile_get': 786}
+         {'BEGIN:mapcache_tileset_tile_get_with_subdimensions': 776}
+           {'BEGIN:mapcache_tileset_tile_set_get_with_subdimensions': 766}
+             {'BEGIN:mapcache_dimension_get_entries_for_value': 87}
+             {'END..:mapcache_dimension_get_entries_for_value': 87}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 209}
+               {'BEGIN:mapcache_cache_tile_get': 199}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 185}
+                 {'END..:_mapcache_cache_sqlite_get': 185}
+               {'END..:mapcache_cache_tile_get': 199}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 209}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 198}
+               {'BEGIN:mapcache_cache_tile_get': 184}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 172}
+                 {'END..:_mapcache_cache_sqlite_get': 172}
+               {'END..:mapcache_cache_tile_get': 184}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 198}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 173}
+               {'BEGIN:mapcache_cache_tile_get': 163}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 152}
+                 {'END..:_mapcache_cache_sqlite_get': 152}
+               {'END..:mapcache_cache_tile_get': 163}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 173}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 53}
+               {'BEGIN:mapcache_cache_tile_get': 43}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 33}
+                 {'END..:_mapcache_cache_sqlite_get': 33}
+               {'END..:mapcache_cache_tile_get': 43}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 53}
+           {'END..:mapcache_tileset_tile_set_get_with_subdimensions': 766}
+         {'END..:mapcache_tileset_tile_get_with_subdimensions': 776}
+       {'END..:mapcache_tileset_tile_get': 786}
+       {'BEGIN:mapcache_tileset_tile_get': 4553}
+         {'BEGIN:mapcache_tileset_tile_get_with_subdimensions': 4537}
+           {'BEGIN:mapcache_tileset_tile_set_get_with_subdimensions': 4521}
+             {'BEGIN:mapcache_dimension_get_entries_for_value': 81}
+             {'END..:mapcache_dimension_get_entries_for_value': 81}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 54}
+               {'BEGIN:mapcache_cache_tile_get': 45}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 31}
+                 {'END..:_mapcache_cache_sqlite_get': 31}
+               {'END..:mapcache_cache_tile_get': 45}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 54}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 54}
+               {'BEGIN:mapcache_cache_tile_get': 44}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 33}
+                 {'END..:_mapcache_cache_sqlite_get': 33}
+               {'END..:mapcache_cache_tile_get': 44}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 54}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 197}
+               {'BEGIN:mapcache_cache_tile_get': 179}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 168}
+                 {'END..:_mapcache_cache_sqlite_get': 168}
+               {'END..:mapcache_cache_tile_get': 179}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 197}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 200}
+               {'BEGIN:mapcache_cache_tile_get': 191}
+                 {'BEGIN:_mapcache_cache_sqlite_get': 181}
+                 {'END..:_mapcache_cache_sqlite_get': 181}
+               {'END..:mapcache_cache_tile_get': 191}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 200}
+           {'END..:mapcache_tileset_tile_set_get_with_subdimensions': 4521}
+         {'END..:mapcache_tileset_tile_get_with_subdimensions': 4537}
+       {'END..:mapcache_tileset_tile_get': 4553}
+     {'END..:mapcache_prefetch_tiles': 20978}
+   {'END..:mapcache_handler': 115246}
+```
+
+Four tiles are fetched for the basemap, then four tiles for the catalog view. Each of these four tiles is composed of four products, needing four subtiles. Two observations can be made:
+
+- The north western tile, depicting North America, features no requested product. But the log shows that subtiles are fetched anyway from product caches (which respond with cache misses).
+
+- Dimension queries are executed for every tile although result is the same for all tiles in the map. 
+
+### Querying dimension entries with a geographical filter
+
+The `<validate_query>` element used in this example filters products by keyword only (here: `&DIM_PRODUCT=peak`):
+
+```xml
+<validate_query>
+   SELECT subtile FROM catalog
+    WHERE keyword LIKE "%"|| :dim ||"%"
+</validate_query>
+```
+
+The proposed optimization is to add a filter on geographical extent: products are selected if their bounding box has a non null intersection with the tile extent:
+
+```xml
+<validate_query>
+   SELECT subtile FROM catalog
+    WHERE keyword LIKE "%"|| :dim ||"%"
+      AND minx &lt;= :maxx AND maxx &gt;= :minx
+      AND miny &lt;= :maxy AND maxy &gt;= :miny
+</validate_query>
+```
+
+### Querying dimension entries: by tile vs by map
+
+A configuration option exists to query second level dimension entries once for the whole map instead of at the tile level:
+
+```xml
+<dimension>
+   <wms_querybymap>true</querybymap>
+```
+
+[[_]]
 
 # Work in progress
 
