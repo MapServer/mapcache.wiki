@@ -54,7 +54,7 @@ By default, MapCache runs `<validate_query>` of second level dimensions for ever
 
 ```xml
 <dimension>
-   <wms_querybymap>true</querybymap>
+   <wms_querybymap>true</wms_querybymap>
 ```
 
 **Checking indexes of SQLite caches**
@@ -637,7 +637,7 @@ The proposed optimization is to add a filter on geographical extent: products ar
 
 ### Querying dimension entries: by tile vs by map
 
-A configuration option exists to query second level dimension entries once for the whole map instead of at the tile level:
+A configuration option exists to query second level dimension entries once for the whole map instead of for every tile composing the map:
 
 ```xml
 <dimension>
