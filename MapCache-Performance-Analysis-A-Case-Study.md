@@ -1,10 +1,10 @@
 (*Note: This work has been carried out on a development version of MapCache 1.10. Some information may be wrong on earlier releases*)
 
-[[_TOC_]]
+[[_TOC_|levels=2]]
 
-# Synthesis
+# Summary
 
-(TL;DR for hurried or impatient people)
+[TL;DR] Here are given the available optimization options in MapCache which are relevant for this case study. Detailed descriptions and actual measures are given in the next sections.
 
 **Single-threaded, multi-threaded**
 
@@ -65,20 +65,24 @@ As obvious as it may seem, verifying that SQLite caches are configured with spee
 CREATE UNIQUE INDEX xyz ON tiles (x,y,z);
 ```
 
-# Story and design
+#Introduction
+
+## Story and design
 
 A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 100km wide) and there are hundreds of products.
 
 The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with second level dimensions in MapCache, so that new products can be added without interrupting MapCache service.
 
-In order to validate or amend various design or implementation details, a mockup of that imagery browser is created with OpenLayers. It is fed with simulated satellite image products, which are actually built from OpenStreetMap data.
+## Mockup
+
+In order to validate or amend various design or implementation details, a mockup of that imagery browser is created with OpenLayers. It is fed with simulated satellite image products, which are actually built from OpenStreetMap data (see [MapCache mockup](#measures_mapcache-mockup) for detailed description and how to get/use it).
 
 As an illustration, the following picture (downscaled here at 50%) shows a catalog displaying 400 imagery products spread over USA, Europe and Australia on a low resolution basemap.
 
 [[/images/catalog-z0.jpg|width=512px|align=center]]
 
 
-# The problem 
+## The problem 
 
 Of course the catalog browser should be as fast as possible. But the above image takes about 5 seconds to be rendered on the mockup browser with default MapCache configuration. Worse, a WMS request of the same map needs about 7 seconds to be served.
 
@@ -107,6 +111,10 @@ Nevertheless, a better understanding of how MapCache works and where performance
 The main observation point for this analysis is the Apache log where all Apache modules, including MapCache, are able to write data. Every log line is time tagged to the microsecond and is identified by module, by log level, by process and thread ID and by client IP address, e.g.:
 
     [Mon Jan 06 13:44:11.716120 2020] [mapcache:debug] [pid 46:tid 140338173826816] mod_mapcache.c(448): [client 172.17.0.1:51862] mapcache quick handler hook on uri /world, referer: http://localhost:8888/ol/
+
+The log level is configured in Apache configuration file with the `LogLevel` keyword, e.g.:
+
+    LogLevel warn mapcache:debug
 
 Some instrumentation is also needed in MapCache source code so that execution path can be followed and timed. The basic idea is to insert debug traces at places of interest, in particular at function beginning and end. This first example shows how to measure the overall time needed by MapCache to serve a request.
 
@@ -229,6 +237,11 @@ In the previous example it is worth noting that only one thread is involved. A c
 
 When this option is enabled, each tile of a map is fetched in its own thread:
 
+```
+# cp /dev/null /var/log/apache2/error.log
+# curl -s "http://localhost:80/osm-mt?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=512&HEIGHT=512&SRS=EPSG:3857&LAYERS=wikimedia" > map.jpg
+# /share/bin/parselog.py < /var/log/apache2/error.log
+```
 ```
 Thread #2865:139904063371008:0:
    {'BEGIN:_thread_get_tile': 699}
@@ -436,7 +449,7 @@ In this example, the request is a map composed of 4 tiles and featuring the same
 
 ```
 # cp /dev/null /var/log/apache2/error.log
-# curl -s "http://localhost:80/catalog-amt?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=512&HEIGHT=512&SRS=EPSG:3857&LAYERS=base,catalog&DIM_PRODUCT=peak" > map.jpg
+# curl -s "http://localhost:80/catalog?SERVICE=WMS&REQUEST=GetMap&BBOX=-20037508.342789,-20037508.342789,20037508.342789,20037508.342789&WIDTH=512&HEIGHT=512&SRS=EPSG:3857&LAYERS=base,catalog&DIM_PRODUCT=peak" > map.jpg
 # /share/bin/parselog.py < /var/log/apache2/error.log
 ```
 ```
@@ -644,24 +657,11 @@ A configuration option exists to query second level dimension entries once for t
    <wms_querybymap>true</querybymap>
 ```
 
-[[_]]
+# Measures
 
-# Work in progress
+## MapCache mockup
 
-Following are the results of an analysis carried out in this context to observe MapCache behaviour with respect to performance. The environment used to perform time measurements and the various configuration details are then described.
-
-## Results
-
-(tl;dr for impatient or hurried people)
-
-1. Disk caches are faster than SQLite caches (see: [Comparing caches](#observations_comparing-caches-disk-vs-sqlite)).
-
-2. By default, when requesting a map (WMS), tiles are fetched sequentially. To change this behaviour, the dedicated configuration option is `<threaded_fetching>true</threaded_fetching>`.
-
-
-## Mockup
-
-In order to compare various implementation choices with respect to MapCache performance, a mockup is created inside a [[Docker|https://docs.docker.com/install/]] container or a [[Vagrant/|https://www.vagrantup.com/downloads.html]]/[[VirtualBox|https://www.virtualbox.org/]] virtual machine. Actual implementation is made available in [[jbo-ads/mapcache-mockup|https://github.com/jbo-ads/mapcache-mockup]] GitHub repository.
+As mentioned earlier, in order to compare various implementation choices with respect to MapCache performance, a mockup is created inside a [[Docker|https://docs.docker.com/install/]] container or a [[Vagrant/|https://www.vagrantup.com/downloads.html]]/[[VirtualBox|https://www.virtualbox.org/]] virtual machine. Actual implementation is made available in [[jbo-ads/mapcache-mockup|https://github.com/jbo-ads/mapcache-mockup]] GitHub repository.
 
 ### Download
 
@@ -670,12 +670,18 @@ In order to compare various implementation choices with respect to MapCache perf
 
 ### Installation and startup
 
-#### Docker
+#### Docker, first time
 
+    $ sudo systemctl start docker
     $ sudo docker build --tag mapcache .
     $ sudo docker run
 
     $ sudo docker run -dit -p 8888:80 -v $(pwd):/share --name mapcache mapcache
+    $ sudo docker exec -it mapcache /share/bin/setup.sh
+
+#### Docker, restart
+
+    $ sudo docker container start mapcache
     $ sudo docker exec -it mapcache /share/bin/setup.sh
 
 #### Vagrant
@@ -685,6 +691,39 @@ In order to compare various implementation choices with respect to MapCache perf
 ### Run
 
 Open link at [[http://localhost:8888/ol/]] when using Docker or [[http://localhost:8080/ol/]] when using Vagrant.
+
+## Contents
+
+[[_]]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Work in progress
+
+Following are the results of an analysis carried out in this context to observe MapCache behaviour with respect to performance. The environment used to perform time measurements and the various configuration details are then described.
+
+
 
 ## How to observe MapCache operation
 
