@@ -692,7 +692,7 @@ As mentioned earlier, in order to compare various implementation choices with re
 
 Open link at [[http://localhost:8888/ol/]] when using Docker or [[http://localhost:8080/ol/]] when using Vagrant.
 
-## Contents
+### Contents
 
 [[_]]
 
