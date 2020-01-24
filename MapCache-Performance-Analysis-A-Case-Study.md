@@ -692,10 +692,6 @@ As mentioned earlier, in order to compare various implementation choices with re
 
 Open link at [[http://localhost:8888/ol/]] when using Docker or [[http://localhost:8080/ol/]] when using Vagrant.
 
-### Contents
-
-[[_]]
-
 ## Basic results on the basemap
 
 ### Command line test script
@@ -789,25 +785,35 @@ The table below gives mean durations for retrieving a map under these configurat
    **3** |    **0,    1**  |          10 s   |            5 s   |    _400 ms_   
    **4** |    **2,    4**  |          11 s   |          5.5 s   |    _300 ms_   
 
-Subsequent comparisons will only take place with geographical filter enabled.
+Subsequent comparisons will only take place with geographical filter enabled on WMS.
 
-## Work in progress
+### Influence of Multi-threaded processing
 
-Zoom | Tile coord. | No optim. (WMS) | No optim. (WMTS) | Multithread Tiles | Geo. filter | MT+Geo | Geo + Multithread Subtiles
----: | :---------: | --------------: | ---------------: | ----------------: | ----------: | -----: | -------------------------:
-   **2** |    **0,    0**  |           8 s   |            5 s   |           6.5 s   |    500 ms   | 280 ms |                   540 ms
-   **3** |    **0,    1**  |          10 s   |            5 s   |             9 s   |    400 ms   | 185 ms |                   460 ms
-   **4** |    **2,    4**  |          11 s   |          5.5 s   |             9 s   |    300 ms   | 160 ms |                   320 ms
-   **5** |    **5,   10**  |13 s|5.5 s|12 s|350 ms|160 ms|400 ms
-   6 |   14,   22  ||||360 ms|130 ms|300 ms
-   7 |   29,   44  ||||270 ms|100 ms|210 ms
-   8 |   60,   90  ||||120 ms|60 ms|95 ms
-   9 |  121,  181  ||||90 ms|50 ms|80 ms
-  10 |  245,  366  ||||120 ms|55 ms|95 ms
-  11 |  493,  734  ||||95 ms|60 ms|90 ms
-  12 |  986, 1471  ||||75 ms|65 ms|75 ms
-  13 | 1971, 2945  ||||75 ms|65 ms|70 ms
+The previous sections presented two levels of multithreading:
 
+- tile level multithreading: the tiles composing a map are fetched in their own threads
+
+- subtile level multithreading: the subtiles composing a tile are fetched in their own threads.
+
+The table below gives mean durations for retrieving a map under these configurations
+
+
+   Zoom  | Tile coord. | Geo. filter | Geo + multithread tiles | Geo + Multithread Subtiles
+ ------: | :---------: | ----------: | ----------------------: | -------------------------:
+   **2** |    **0,    0**  |     500 ms   | 280 ms |                   540 ms
+   **3** |    **0,    1**  |     400 ms   | 185 ms |                   460 ms
+   **4** |    **2,    4**  |     300 ms   | 160 ms |                   320 ms
+   **5** |    **5,   10**  |350 ms|160 ms|400 ms
+   **6** |   **14,   22**  |360 ms|130 ms|300 ms
+   **7** |   **29,   44**  |270 ms|100 ms|210 ms
+   **8** |   **60,   90**  |120 ms|60 ms|95 ms
+   **9** |  **121,  181**  |90 ms|50 ms|80 ms
+  **10** |  **245,  366**  |120 ms|55 ms|95 ms
+  **11** |  **493,  734**  |95 ms|60 ms|90 ms
+  **12** |  **986, 1471**  |75 ms|65 ms|75 ms
+  **13** | **1971, 2945**  |75 ms|65 ms|70 ms
+
+In this specific context, subtile level multithreading shows no performance gain.
 
 
 
