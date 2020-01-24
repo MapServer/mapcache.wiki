@@ -696,16 +696,84 @@ Open link at [[http://localhost:8888/ol/]] when using Docker or [[http://localho
 
 [[_]]
 
+## Basic results on the basemap
 
+### Command line test script
 
+The mockup embeds a script, `perftest.sh`, for executing various performance tests and collecting time measurements. It runs in the virtual machine, not from the host machine.
 
+### The fastest tile: a single tile retrieved from a disk cache
 
+Following is the command line to run the test with short description before:
 
+- `#`: Prompt for _root_ user on the virtual machine
+- `nmes=100`: The test is executed 100 times and a mean time is returned
+- `/share/bin/perftest.sh`: Full path of the test script
+- `WMTS_1`: Test category: retrieve a single tile using WMTS
+- `0 0 0`: Zoom level, tile column, tile row
+- `catalog`: MapCache configuration: this is the product catalog without any optimization
+- `base`: Layer: this is the basemap.
 
+```
+# nmes=100 /share/bin/perftest.sh WMTS_1 0 0 0 catalog base
+```
+```
+TYPE       ZOOM   MINX   MINY CONFIGURATION  LAYER                   TOTAL SERVER-SIDE              TOTAL CLIENT-SIDE
+WMTS_1        0      0      0 catalog        base              10.251ms / 100 = .102ms        1279ms / 100 = 12.790ms 
+```
 
+Here one can observ that, in the specific testing environment, a tile is served by MapCache in about 100µs, which represents the execution duration of `mapcache_handler()` top level function of MapCache module.
 
+The execution duration of the whole `curl` command is about 12ms. This includes time spent in `curl`, in Apache and in the IP stacks of host and virtual machine.
 
+Result is similar with WMS:
 
+- `WMS_256`: retrieve a 256x256 pixels map with WMS
+- `0 0 0`: Zoom level, tile column, tile row of upper-left tile composing the map
+
+```
+# nmes=100 /share/bin/perftest.sh WMS_256 0 0 0 catalog base
+```
+```
+TYPE       ZOOM   MINX   MINY CONFIGURATION  LAYER                   TOTAL SERVER-SIDE              TOTAL CLIENT-SIDE
+WMS_256       0      0      0 catalog        base               9.818ms / 100 = .098ms        1279ms / 100 = 12.790ms 
+```
+
+### The fastest map: a 4x4 tile map retrieved from a disk cache
+
+- `WMTS_16`: retrieve 4x4 tiles with WMTS
+- `2 0 0`: Zoom level, tile column, tile row of upper-left tile
+
+```
+# nmes=100 /share/bin/perftest.sh WMTS_16 2 0 0 catalog base
+```
+```
+TYPE       ZOOM   MINX   MINY CONFIGURATION  LAYER                   TOTAL SERVER-SIDE              TOTAL CLIENT-SIDE
+WMTS_16       2      0      0 catalog        base          3878.394ms / 100 = 38.783ms        6243ms / 100 = 62.430ms
+```
+
+The test sends 16 _GetTile_ requests using `curl` in background (` &`). The time measurement is performed between the first entering in `mapcache_handler()` and its last ending. Tiles are retrieved in multiple Apache processes. A detailed analysis of Apache log shows that each tile is served in about 50µs. The overhead is caused by _bash_ attempting to launch 16 `curl` requests in parallel.
+
+- `WMS_1024`: retrieve a 1024x1024 pixels map with WMS
+- `2 0 0`: Zoom level, tile column, tile row of upper-left tile composing the map
+
+```
+# nmes=100 /share/bin/perftest.sh WMS_1024 2 0 0 catalog base
+```
+```
+TYPE       ZOOM   MINX   MINY CONFIGURATION  LAYER                   TOTAL SERVER-SIDE              TOTAL CLIENT-SIDE
+WMS_1024      2      0      0 catalog        base          3664.914ms / 100 = 36.649ms        4926ms / 100 = 49.260ms 
+```
+
+In WMS, a single _GetMap_ request is sent. A detailed analysis of Apache log also shows that each tile is retrieved in about 50µs. The overhead is caused by assembling tiles to make an image and by encoding that image into JPEG.
+
+## Comparing optimization options on the product catalog
+
+Optimization options described in the previous sections are compared in he specifc uses case of a catalog browser. A 1024x1024 map is retrieved at various zoom levels and with various combinations of optimization options. The table below gives a synthesis of the measures.
+
+| Zoom level | No optimization | Multi-threaded tiles | Geographic filter |
+| ---------- | --------------- | -------------------- | ----------------- |
+|   a        |      b          |           c          |        d          |
 
 
 
