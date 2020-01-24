@@ -769,11 +769,45 @@ In WMS, a single _GetMap_ request is sent. A detailed analysis of Apache log als
 
 ## Comparing optimization options on the product catalog
 
-Optimization options described in the previous sections are compared in he specifc uses case of a catalog browser. A 1024x1024 map is retrieved at various zoom levels and with various combinations of optimization options. The table below gives a synthesis of the measures.
+Optimization options described in the previous sections are compared in he specifc uses case of a catalog browser. A 1024x1024 map is retrieved at various zoom levels and with various combinations of optimization options.
 
- Zoom level | No optimization | Multi-threaded tiles | Geographic filter 
- --- | --- | --- | --- 
-  a | b | c | d
+### Geographical filter
+
+The first comparison demonstrates the efficiency of geographical filter. Three configurations are compared:
+
+- No optimization using WMS: a map is composed of 16 tiles each of which needs fetching subtiles in 400 imagrery products,  i.e. 6400 subtiles are fetched (some resulting in cache miss). The whole processing takes place sequentially in only one thread. 
+
+- No optimization using WMTS: same as above but each of the 16 tiles is processed in its own process.
+
+- A geographical filter is applied using WMS: some tiles need to fetch 100 subtiles, some others are empty. Counting products overlapping over multiple tiles, less than 500 subtiles are to be fetched.
+
+The table below gives mean durations for retrieving a map under these configurations:
+
+ Zoom    | Tile coord.     | No optim. (WMS) | No optim. (WMTS) |  Geo. filter 
+ ------: | :-------------: | --------------: | ---------------: |  ----------: 
+   **2** |    **0,    0**  |           8 s   |            5 s   |    _500 ms_   
+   **3** |    **0,    1**  |          10 s   |            5 s   |    _400 ms_   
+   **4** |    **2,    4**  |          11 s   |          5.5 s   |    _300 ms_   
+
+Subsequent comparisons will only take place with geographical filter enabled.
+
+## Work in progress
+
+Zoom | Tile coord. | No optim. (WMS) | No optim. (WMTS) | Multithread Tiles | Geo. filter | MT+Geo | Geo + Multithread Subtiles
+---: | :---------: | --------------: | ---------------: | ----------------: | ----------: | -----: | -------------------------:
+   **2** |    **0,    0**  |           8 s   |            5 s   |           6.5 s   |    500 ms   | 280 ms |                   540 ms
+   **3** |    **0,    1**  |          10 s   |            5 s   |             9 s   |    400 ms   | 185 ms |                   460 ms
+   **4** |    **2,    4**  |          11 s   |          5.5 s   |             9 s   |    300 ms   | 160 ms |                   320 ms
+   **5** |    **5,   10**  |13 s|5.5 s|12 s|350 ms|160 ms|400 ms
+   6 |   14,   22  ||||360 ms|130 ms|300 ms
+   7 |   29,   44  ||||270 ms|100 ms|210 ms
+   8 |   60,   90  ||||120 ms|60 ms|95 ms
+   9 |  121,  181  ||||90 ms|50 ms|80 ms
+  10 |  245,  366  ||||120 ms|55 ms|95 ms
+  11 |  493,  734  ||||95 ms|60 ms|90 ms
+  12 |  986, 1471  ||||75 ms|65 ms|75 ms
+  13 | 1971, 2945  ||||75 ms|65 ms|70 ms
+
 
 
 
