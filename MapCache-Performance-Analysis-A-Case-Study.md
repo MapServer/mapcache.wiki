@@ -771,11 +771,9 @@ In WMS, a single _GetMap_ request is sent. A detailed analysis of Apache log als
 
 Optimization options described in the previous sections are compared in he specifc uses case of a catalog browser. A 1024x1024 map is retrieved at various zoom levels and with various combinations of optimization options. The table below gives a synthesis of the measures.
 
-| Zoom level | No optimization | Multi-threaded tiles | Geographic filter |
-| ---------- | --------------- | -------------------- | ----------------- |
-|   a        |      b          |           c          |        d          |
-
-
+ Zoom level | No optimization | Multi-threaded tiles | Geographic filter 
+ --- | --- | --- | --- 
+  a | b | c | d
 
 
 
