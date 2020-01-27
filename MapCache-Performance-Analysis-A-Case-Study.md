@@ -6,7 +6,7 @@
 
 [TL;DR] Here are given the available optimization options in MapCache which are relevant for this case study. Detailed descriptions and actual measures are given in the next sections.
 
-**Single-threaded, multi-threaded**
+## Single-threaded, multi-threaded
 
 By default, MapCache works in a single thread. When an incoming request involves fetching multiple tiles, it may be desirable to assign a thread for each tile fetch. Two configuration options exist to enable multi-threaded fetching:
 
@@ -26,7 +26,7 @@ By default, MapCache works in a single thread. When an incoming request involves
 
 Measures given in the following sections (and carried out on the specific use case depicted below) show that multithreading at `<mapcache>` (or tile) level improves performances. They also show that multithreading at `<dimensions>` (or subtile) level actually **degrades** performances.
 
-**Narrowing subtile selection for second level dimension**
+## Narrowing subtile selection for second level dimension
 
 The `<validate_query>` element defines a query returning the list of sub-dimension entries for a given dimension value. It should be tuned so as to minimize the number of returned entries and therefore the number of subtiles to be fetched. For example to narrow query results to relevant geographical extends:
 
@@ -50,7 +50,9 @@ The `<validate_query>` element defines a query returning the list of sub-dimensi
    </validate_query>
    ```
 
-**Requesting second level dimension entries at tile or at map level**
+Other use cases may involve other narrowing filters such as date and time for instance.
+
+## Requesting second level dimension entries at tile or at map level
 
 By default, MapCache runs `<validate_query>` of second level dimensions for every requested tile of a map. When this involves slow remote PostgreSQL or ElasticSearch servers, it may be desirable to send the query only once for the whole map. A configuration option at the `<dimension>` level exists to enable this behaviour:
 
@@ -59,7 +61,7 @@ By default, MapCache runs `<validate_query>` of second level dimensions for ever
    <wms_querybymap>true</wms_querybymap>
 ```
 
-**Checking indexes of SQLite caches**
+## Checking indexes of SQLite caches
 
 As obvious as it may seem, verifying that SQLite caches are configured with speed in mind may sometimes improve query performances. Adding an index can contribute to that goal, e.g.:
 
@@ -110,7 +112,7 @@ Nevertheless, a better understanding of how MapCache works and where performance
 
 ## Opening the hood
 
-The main observation point for this analysis is the Apache log where all Apache modules, including MapCache, are able to write data. Every log line is time tagged to the microsecond and is identified by module, by log level, by process and thread ID and by client IP address, e.g.:
+The main observation point for this analysis is the Apache log where all Apache modules, including MapCache, are able to write data. Every log line is time tagged to the microsecond and is identified by module, by log level, by process/thread ID and by client IP address, e.g.:
 
     [Mon Jan 06 13:44:11.716120 2020] [mapcache:debug] [pid 46:tid 140338173826816] mod_mapcache.c(448): [client 172.17.0.1:51862] mapcache quick handler hook on uri /world, referer: http://localhost:8888/ol/
 
@@ -693,6 +695,28 @@ As mentioned earlier, in order to compare various implementation choices with re
 ### Run
 
 Open link at [[http://localhost:8888/ol/]] when using Docker or [[http://localhost:8080/ol/]] when using Vagrant.
+
+### Contents
+
+- `Vagrantfile`, `Dockerfile`: Configuration files for Vagrant and Docker respectively.
+
+- `bin/install.sh`: Script for first time installation of MapCache, OpenLayers and all dependencies on virtual machine. Used by `Vagrantfile` and `Dockerfile`.
+
+- `bin/setup.sh`: Script for setting up Apache and MapCache at each virtual machine startup.
+
+- `bin/conf-*.sh`: Scripts for setting up MapCache configurations. Used by `bin/setup-mapcache.sh`.
+
+- `bin/build-catalog.sh`: Script for generating a simulated imagery catalog containing 401 products.
+
+- `bin/genprod.sh`: Script for generating a single imagery product simulation. Used by `bin/build-catalog.sh`.
+
+- `bin/parselog.py`: Script for extracting and presenting relevant information from Apache log.
+
+- `bin/perftest.sh`: Script for running performance tests.
+
+- `data/world.tgz`: A low resolution basemap to be used with OpenLayers only (i.e., without MapCache)
+
+- `data/intrumentation.patch`: Patch to be applied to MapCache source code in order to insert instrumentation instructions.
 
 ## Basic results on the basemap
 
