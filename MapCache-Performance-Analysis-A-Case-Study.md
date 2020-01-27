@@ -24,6 +24,8 @@ By default, MapCache works in a single thread. When an incoming request involves
        <assembly_threaded_fetching>true</assembly_threaded_fetching>
    ```
 
+Measures given in the following sections (and carried out on the specific use case depicted below) show that multithreading at `<mapcache>` (or tile) level improves performances. They also show that multithreading at `<dimensions>` (or subtile) level actually **degrades** performances.
+
 **Narrowing subtile selection for second level dimension**
 
 The `<validate_query>` element defines a query returning the list of sub-dimension entries for a given dimension value. It should be tuned so as to minimize the number of returned entries and therefore the number of subtiles to be fetched. For example to narrow query results to relevant geographical extends:
