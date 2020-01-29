@@ -658,7 +658,7 @@ A configuration option exists to query second level dimension entries once for t
 
 ```xml
 <dimension>
-   <wms_querybymap>true</querybymap>
+   <wms_querybymap>true</wms_querybymap>
 ```
 
 # Measures
