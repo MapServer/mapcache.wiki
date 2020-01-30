@@ -75,7 +75,7 @@ CREATE UNIQUE INDEX xyz ON tiles (x,y,z);
 
 A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 100km wide) and there are hundreds of products.
 
-The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of single SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with [second level dimensions](https://mapserver.org/mapcache/dimensions.html#second-level-dimensions) in MapCache, so that new products can be added without interrupting MapCache service.
+The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of single SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with [[second level dimensions|https://mapserver.org/mapcache/dimensions.html#second-level-dimensions]] in MapCache, so that new products can be added without interrupting MapCache service.
 
 ## Mockup
 
@@ -672,7 +672,7 @@ The proposed optimization is to add a filter on geographical extent: products ar
 
 ### Querying dimension entries: by tile vs by map
 
-A configuration option exists to query second level dimension entries once for the whole map instead of for every tile composing the map:
+A configuration option exists to query second level dimension entries once for the whole map instead of for every tile composing the map (see [[MapCache Tileset Dimensions Documentation|https://mapserver.org/mapcache/dimensions.html#querying-dimensions-at-map-level]]):
 
 ```xml
 <dimension>
@@ -764,7 +764,7 @@ TYPE       ZOOM   MINX   MINY CONFIGURATION  LAYER                   TOTAL SERVE
 WMTS_1        0      0      0 catalog        base              10.251ms / 100 = .102ms        1279ms / 100 = 12.790ms 
 ```
 
-Here one can observ that, in the specific testing environment, a tile is served by MapCache in about 100µs, which represents the execution duration of `mapcache_handler()` top level function of MapCache module.
+Here one can observe that, in the specific testing environment, a tile is served by MapCache in about 100µs, which represents the execution duration of `mapcache_handler()` top level function of MapCache module.
 
 The execution duration of the whole `curl` command is about 12ms. This includes time spent in `curl`, in Apache and in the IP stacks of host and virtual machine.
 
