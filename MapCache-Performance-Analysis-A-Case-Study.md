@@ -463,6 +463,8 @@ Thread #74:140616440715008:0:
    {'END..:mapcache_handler': 14558}
 ```
 
+On this specific example, no performance gain can be observed. Most of the time spent to build the map is used to decode PNG subtiles, whereas multi-threading in this case involves only fetching them, which is not as much time consuming as PNG decoding.
+
 ## Fetching a 2x2 tiles map from an imagery catalog
 
 In this example, the request is a map composed of 4 tiles and featuring the same four products from the catalog as in the previous section: Everest, Aconcagua, Elbrus and Kilimanjaro. For clarity, single-threaded fetching is selected.
@@ -676,6 +678,8 @@ A configuration option exists to query second level dimension entries once for t
 <dimension>
    <wms_querybymap>true</wms_querybymap>
 ```
+
+Although this is not demonstated here, this feature has no significant advantage on this specific use case. Second level dimensions are implemented with SQLite as dimension backend, which is a relatively fast solution. When the backend involves network operations, such as ElasticSearch or ProsgreSQL, their slow response times may be balanced by this optimization.
 
 # Measures
 
