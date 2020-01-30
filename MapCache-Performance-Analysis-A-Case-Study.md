@@ -10,14 +10,14 @@
 
 By default, MapCache works in a single thread. When an incoming request involves fetching multiple tiles, it may be desirable to assign a thread for each tile fetch. Two configuration options exist to enable multi-threaded fetching:
 
-- At `<mapcache>` level for fetching tiles of a map (WMS):
+- At `<mapcache>` level for fetching tiles of a map (WMS) ([[Configuration|https://mapserver.org/mapcache/config.html#mapcache-config-threaded-fetching]]):
 
    ```xml
    <mapcache>
       <threaded_fetching>true</threaded_fetching>
    ```
 
-- At `<dimensions>` level for fetching subtiles to assemble into a tile:
+- At `<dimensions>` level for fetching subtiles to assemble into a tile ([[Tileset dimensions|https://mapserver.org/mapcache/dimensions.html#tile-fetching-policies]]):
 
    ```xml
    <dimensions>
@@ -54,7 +54,7 @@ Other use cases may involve other narrowing filters such as date and time for in
 
 ## Requesting second level dimension entries at tile or at map level
 
-By default, MapCache runs `<validate_query>` of second level dimensions for every requested tile of a map. When this involves slow remote PostgreSQL or ElasticSearch servers, it may be desirable to send the query only once for the whole map. A configuration option at the `<dimension>` level exists to enable this behaviour:
+By default, MapCache runs `<validate_query>` of second level dimensions for every requested tile of a map. When this involves slow remote PostgreSQL or ElasticSearch servers, it may be desirable to send the query only once for the whole map. A configuration option at the `<dimension>` level exists to enable this behaviour ([[Tileset dimensions|https://mapserver.org/mapcache/dimensions.html#querying-dimensions-at-map-level]]):
 
 ```xml
 <dimension>
