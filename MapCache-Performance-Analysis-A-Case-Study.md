@@ -75,7 +75,7 @@ CREATE UNIQUE INDEX xyz ON tiles (x,y,z);
 
 A satellite imagery provider wants a browser to display its product catalog. Each product is an image of a small area on Earth (about 100km wide) and there are hundreds of products.
 
-The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with second level dimensions in MapCache, so that new products can be added without interrupting MapCache service.
+The solution is built around MapCache serving selected products through its WMS/WMTS map services. Products are preprocessed to take the form of single SQLite caches or Geopackages directly accessible by MapCache. Product selection takes place using dimension feature of those services. This is implemented with [second level dimensions](https://mapserver.org/mapcache/dimensions.html#second-level-dimensions) in MapCache, so that new products can be added without interrupting MapCache service.
 
 ## Mockup
 
@@ -191,43 +191,59 @@ A map composed of 4 tiles leads to a similar execution path, only with more step
 # /share/bin/parselog.py < /var/log/apache2/error.log
 ```
 ```
-Thread #4323:139712970864384:0:
-   {'BEGIN:mapcache_handler': 124496}
-     {'BEGIN:mapcache_prefetch_tiles': 90201}
-       {'BEGIN:mapcache_tileset_tile_get': 88432}
-         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 88409}
-           {'BEGIN:mapcache_cache_tile_get': 88383}
-             {'BEGIN:_mapcache_cache_sqlite_get': 88324}
-             {'END..:_mapcache_cache_sqlite_get': 88324}
-           {'END..:mapcache_cache_tile_get': 88383}
-         {'END..:mapcache_tileset_tile_get_without_subdimensions': 88409}
-       {'END..:mapcache_tileset_tile_get': 88432}
-       {'BEGIN:mapcache_tileset_tile_get': 1047}
-         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 1013}
-           {'BEGIN:mapcache_cache_tile_get': 976}
-             {'BEGIN:_mapcache_cache_sqlite_get': 906}
-             {'END..:_mapcache_cache_sqlite_get': 906}
-           {'END..:mapcache_cache_tile_get': 976}
-         {'END..:mapcache_tileset_tile_get_without_subdimensions': 1013}
-       {'END..:mapcache_tileset_tile_get': 1047}
-       {'BEGIN:mapcache_tileset_tile_get': 281}
-         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 247}
-           {'BEGIN:mapcache_cache_tile_get': 197}
-             {'BEGIN:_mapcache_cache_sqlite_get': 161}
-             {'END..:_mapcache_cache_sqlite_get': 161}
-           {'END..:mapcache_cache_tile_get': 197}
-         {'END..:mapcache_tileset_tile_get_without_subdimensions': 247}
-       {'END..:mapcache_tileset_tile_get': 281}
-       {'BEGIN:mapcache_tileset_tile_get': 370}
-         {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 338}
-           {'BEGIN:mapcache_cache_tile_get': 306}
-             {'BEGIN:_mapcache_cache_sqlite_get': 268}
-             {'END..:_mapcache_cache_sqlite_get': 268}
-           {'END..:mapcache_cache_tile_get': 306}
-         {'END..:mapcache_tileset_tile_get_without_subdimensions': 338}
-       {'END..:mapcache_tileset_tile_get': 370}
-     {'END..:mapcache_prefetch_tiles': 90201}
-   {'END..:mapcache_handler': 124496}
+Thread #685:139703181362944:0:
+   {'BEGIN:mapcache_handler': 15355}
+     {'BEGIN:mapcache_core_get_map': 15318}
+       {'BEGIN:mapcache_assemble_maps': 9298}
+         {'BEGIN:mapcache_prefetch_tiles': 661}
+           {'BEGIN:mapcache_tileset_tile_get': 236}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 218}
+               {'BEGIN:mapcache_cache_tile_get': 193}
+                 {'BEGIN:mapcache_cache_tile_get': 192}
+                   {'BEGIN:_mapcache_cache_sqlite_get': 159}
+                   {'END..:_mapcache_cache_sqlite_get': 159}
+                 {'END..:mapcache_cache_tile_get': 193}
+               {'END..:mapcache_cache_tile_get': 192}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 218}
+           {'END..:mapcache_tileset_tile_get': 236}
+           {'BEGIN:mapcache_tileset_tile_get': 125}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 109}
+               {'BEGIN:mapcache_cache_tile_get': 85}
+                 {'BEGIN:mapcache_cache_tile_get': 85}
+                   {'BEGIN:_mapcache_cache_sqlite_get': 60}
+                   {'END..:_mapcache_cache_sqlite_get': 60}
+                 {'END..:mapcache_cache_tile_get': 85}
+               {'END..:mapcache_cache_tile_get': 85}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 109}
+           {'END..:mapcache_tileset_tile_get': 125}
+           {'BEGIN:mapcache_tileset_tile_get': 126}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 110}
+               {'BEGIN:mapcache_cache_tile_get': 85}
+                 {'BEGIN:mapcache_cache_tile_get': 85}
+                   {'BEGIN:_mapcache_cache_sqlite_get': 60}
+                   {'END..:_mapcache_cache_sqlite_get': 60}
+                 {'END..:mapcache_cache_tile_get': 85}
+               {'END..:mapcache_cache_tile_get': 85}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 110}
+           {'END..:mapcache_tileset_tile_get': 126}
+           {'BEGIN:mapcache_tileset_tile_get': 121}
+             {'BEGIN:mapcache_tileset_tile_get_without_subdimensions': 105}
+               {'BEGIN:mapcache_cache_tile_get': 80}
+                 {'BEGIN:mapcache_cache_tile_get': 79}
+                   {'BEGIN:_mapcache_cache_sqlite_get': 54}
+                   {'END..:_mapcache_cache_sqlite_get': 54}
+                 {'END..:mapcache_cache_tile_get': 80}
+               {'END..:mapcache_cache_tile_get': 79}
+             {'END..:mapcache_tileset_tile_get_without_subdimensions': 105}
+           {'END..:mapcache_tileset_tile_get': 121}
+         {'END..:mapcache_prefetch_tiles': 661}
+         {'BEGIN:mapcache_tileset_assemble_map_tiles': 8585}
+         {'END..:mapcache_tileset_assemble_map_tiles': 8585}
+       {'END..:mapcache_assemble_maps': 9298}
+       {'BEGIN:_mapcache_imageio_jpeg_encode': 5971}
+       {'END..:_mapcache_imageio_jpeg_encode': 5971}
+     {'END..:mapcache_core_get_map': 15318}
+   {'END..:mapcache_handler': 15355}
 ```
 
 ### Multi-threaded tiles
