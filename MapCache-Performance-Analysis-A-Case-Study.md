@@ -28,7 +28,7 @@ Measures given in the following sections (and carried out on the specific use ca
 
 ## Narrowing subtile selection for second level dimension
 
-The `<validate_query>` element defines a query returning the list of sub-dimension entries for a given dimension value. It should be tuned so as to minimize the number of returned entries and therefore the number of subtiles to be fetched. For example to narrow query results to relevant geographical extends:
+The `<validate_query>` element defines a query returning the list of sub-dimension entries for a given dimension value. It should be tuned so as to minimize the number of returned entries and therefore the number of subtiles to be fetched. For example to narrow query results to relevant geographical extents:
 
 - A `<validate_query>` without geographical filter:
 
