@@ -1,7 +1,5 @@
 (*Note: This work has been carried out on a development version of MapCache 1.10. Some information may be wrong on earlier releases*)
 
-[[_TOC_|levels=2]]
-
 # Summary
 
 [TL;DR] Here are given the available optimization options in MapCache which are relevant for this case study. Detailed descriptions and actual measures are given in the next sections.
