@@ -1,5 +1,25 @@
 (*Note: This work has been carried out on a development version of MapCache 1.10. Some information may be wrong on earlier releases*)
 
+# Table of contents
+
+- [Summary](#summary)
+  * [Single-threaded, multi-threaded](#single-threaded--multi-threaded)
+  * [Narrowing subtile selection for second level dimension](#narrowing-subtile-selection-for-second-level-dimension)
+  * [Requesting second level dimension entries at tile or at map level](#requesting-second-level-dimension-entries-at-tile-or-at-map-level)
+  * [Checking indexes of SQLite caches](#checking-indexes-of-sqlite-caches)
+  * [Story and design](#story-and-design)
+  * [Mockup](#mockup)
+  * [The problem](#the-problem)
+- [MapCache under the hood](#mapcache-under-the-hood)
+  * [Opening the hood](#opening-the-hood)
+  * [Fetching a single tile from a simple cache](#fetching-a-single-tile-from-a-simple-cache)
+  * [Fetching a 2x2 tiles map from a simple cache](#fetching-a-2x2-tiles-map-from-a-simple-cache)
+  * [Fetching a single tile from an imagery catalog](#fetching-a-single-tile-from-an-imagery-catalog)
+  * [Fetching a 2x2 tiles map from an imagery catalog](#fetching-a-2x2-tiles-map-from-an-imagery-catalog)
+- [Measures](#measures)
+  * [MapCache mockup](#mapcache-mockup)
+  * [Basic results on the basemap](#basic-results-on-the-basemap)
+  * [Comparing optimization options on the product catalog](#comparing-optimization-options-on-the-product-catalog)
 # Summary
 
 [TL;DR] Here are given the available optimization options in MapCache which are relevant for this case study. Detailed descriptions and actual measures are given in the next sections.
